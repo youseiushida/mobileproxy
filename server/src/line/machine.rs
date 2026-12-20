@@ -743,7 +743,7 @@ mod tests {
         run.observe(Ok(ips(1)));
         let observed = |run: &Run| run.effects.iter().filter(|e| matches!(e, Observe { .. })).count();
         run.expire(Slot::Recheck);
-        assert_eq!(observed(&run), 1, "使われていなければ聞かない");
+        assert_eq!(observed(&run), 1, "使われていなければ問い合わせない");
         run.send(Event::Connections(1));
         assert_eq!(observed(&run), 2);
         run.observe(Ok(ips(2)));

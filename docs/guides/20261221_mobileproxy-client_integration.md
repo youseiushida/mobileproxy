@@ -58,7 +58,7 @@ mobileproxy(実行ファイルは `mpxd`)は、USB で接続したスマホの�
  "learned":{"method":"airplane","hold_ms":0}}
 ```
 
-プロキシを使えるのは、`enabled` が `true` で、`state` が `ready` のときだけ。それ以外の `state` は、準備中か IP の変更中を表す。
+プロキシは、`enabled` が `true` かつ `state` が `ready` のときだけ使える。それ以外の `state` は、準備中か IP の変更中を表す。
 
 エラーのレスポンスボディは `{"error":"理由"}`。
 
@@ -96,7 +96,7 @@ mobileproxy(実行ファイルは `mpxd`)は、USB で接続したスマホの�
 {"type":"ip_changed","cause":"unrequested","line":...,"old":{...},"new":{...}}
 ```
 
-イベントが届くのは、mpxd が次に IP を確認したとき(サンプル設定では、回線の使用中に約 60 秒ごと)。処理中に IP が変わると困る場合は、処理の終了後にも `GET /lines/{id}` で IP を確認する。
+イベントは、mpxd が次に IP を確認したときに届く(サンプル設定では、回線の使用中に約 60 秒ごとに確認する)。処理中に IP が変わると困る場合は、処理の終了後にも `GET /lines/{id}` で IP を確認する。
 
 ## 複数のクライアントで使う場合
 

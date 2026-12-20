@@ -23,7 +23,7 @@
 ほかに、端末側だけのもの: [Nanako0129/SocksBypass](https://github.com/Nanako0129/SocksBypass) ★88、[heiher/socks5](https://github.com/heiher/socks5) ★52、[hect0x7/android-proxy-server](https://github.com/hect0x7/android-proxy-server) ★14、[stepanic/mobile-phone-proxy](https://github.com/stepanic/mobile-phone-proxy) ★6、[spencerharmon/socks-tether](https://github.com/spencerharmon/socks-tether)。
 セルラーモジュール用: [openvohive/openvohive](https://github.com/openvohive/openvohive) ★32（Quectel。コードは未読）。
 
-## 設計に効く知見
+## 設計の参考になる知見
 
 | 記号 | 知見 | 根拠 |
 |---|---|---|
@@ -40,7 +40,7 @@
 ## 使わない理由・注意
 
 - **5G-Proxy-Pro**: 端末側だけ。生存確認は 5〜15 秒ごとのポーリング（`Socks5ProxyService.kt` 427・478・504 行）。`api.ipify.org`・`www.google.com`・`connectivitycheck.gstatic.com` などへ通信する。認証は既定で無し。
-- **mobile-proxy-farm**: README の比較では、同種のものに無い機能が揃う。ただし公開コードは**模擬端末でしか試していない**と明記（`CHANGELOG.md`）。再接続は固定の待ちと 0.5 秒ごとのポーリング。USB テザリングが前提で、この機能は Linux 専用。
+- **mobile-proxy-farm**: README の比較では、同種のものに無い機能が揃う。ただし公開コードは**モックの端末でしか試していない**と明記（`CHANGELOG.md`）。再接続は固定の待ちと 0.5 秒ごとのポーリング。USB テザリングが前提で、この機能は Linux 専用。
 - **opa-lte2proxy**: Rust だが 1 台専用。機内モードは設定値の書き換えとブロードキャスト、2.5 秒の固定待ち（`modem.rs`）。成否を**端末内の IP** で判定し、外側の IP を見ない。名前解決は PC 側で行うので、宛先が自宅の DNS に出る（`socks5.rs` 216 行）。README の導入方法は `curl | sudo bash`。
 - **proxidize-android**: 非商用限定。中継の本体がビルド済み。
 

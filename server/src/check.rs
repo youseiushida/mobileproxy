@@ -111,7 +111,7 @@ async fn version(adb: &Adb, serial: &str) -> Result<String, (String, String)> {
     }
 }
 
-/// adb の言う状態の意味と、対処方法。
+/// adb が返す状態の意味と、対処方法。
 fn advice(state: &str) -> (String, String) {
     let (meaning, fix) = match state {
         "absent" => ("見つからない", "USB で接続し、スマホの開発者向けオプションで「USB デバッグ」をオンにする。接続済みなら、serial が adb devices の表示と同じか確認する"),

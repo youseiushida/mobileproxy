@@ -12,4 +12,4 @@ P の番号は `docs/public-sources/20261220_mobileproxy-design_android-adb-prim
 | H6 | adb の 1 ストリーム 1 パケットの制約は、モバイル回線の速度では律速にならない。31〜35 Mbps までは出た。それが回線の上限か adb の上限かは未確認 | P10、`docs/measurements/20261221_mobileproxy-implementation_end-to-end.md` |
 | H7 | **否定。** 「端末側の IP が変わらなければ、出口の IP も変わっていない」は成り立たない。逆の「端末側の IP が変われば、出口の IP も変わる」は 26 回中 26 回成り立った | `docs/measurements/20261220_mobileproxy-design_pixel8a-rotation.md` |
 | H8 | IP が変わるのに必要な「方法」と「切っておく時間」の組み合わせは、回線ごとに決まっていて、しばらくは大きく動かない | `docs/public-sources/20261220_mobileproxy-survey_d-phone-proxies.md` の stepanic の実測(機内モードで約 64 秒)、`docs/measurements/20261220_mobileproxy-design_pixel8a-rotation.md`(機内モードで 0 秒) |
-| H9 | 外から見た IPv4 は、回線を切らなくても、通信が空くと変わることがある。通信会社側の割り当てが時間で消えるため | `docs/measurements/20261220_mobileproxy-design_pixel8a-rotation.md` |
+| H9 | グローバル IPv4 は、回線を切らなくても、通信が空くと変わることがある。通信会社側の割り当てが時間で消えるため | `docs/measurements/20261220_mobileproxy-design_pixel8a-rotation.md` |

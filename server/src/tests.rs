@@ -255,7 +255,7 @@ async fn socks5で使える() {
 }
 
 #[tokio::test]
-async fn ipを変え_効いた方法を覚え_使用中の接続は異常終了にする() {
+async fn ipを変え_成功した方法を記憶し_使用中の接続は異常終了にする() {
     let server = start(&["a"], 0).await;
     let (_, mut s) = server.connect(ALICE_A, "example.com:443").await;
     assert_eq!((line(&mut s).await, line(&mut s).await), ("203.0.113.1".into(), "hello".into()));

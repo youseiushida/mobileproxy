@@ -40,7 +40,7 @@ pub struct Android {
     pub adb: Adb,
     pub devices: watch::Receiver<Devices>,
     pub agent: Arc<[u8]>,
-    /// agent が名乗るまでの期限。
+    /// agent が準備完了を報告するまでの期限。
     pub start: Duration,
     /// agent が終わった後、起動し直すまでの間隔。
     pub retry: Duration,

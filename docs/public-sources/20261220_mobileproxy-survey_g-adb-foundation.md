@@ -1,4 +1,4 @@
-# G. adb 越しの土台技術と計測
+# G. adb 経由の基盤技術と計測
 
 調査日: 2026-12-20。対象は 7 件。コードを読んだだけで、ビルドも実行もしていない。
 「推測」と書いたものは、コードから考えた結果で、動かして確かめていない。
@@ -14,7 +14,7 @@
 | 異常終了の後始末 | 別プロセスを親と標準入力でつなぎ、EOF を合図に戻す |
 | adb のトンネルがつながったか | `connect` の成功では分からない。相手から 1 バイト届いて初めて成功とする |
 | USB-NCM と adb と Wi-Fi の速度比較 | **実測は見つからなかった** |
-| IP の変化と再接続時間の測り方 | mobile-proxy-tester が参考になる。ただし時間の数え方に穴がある |
+| IP の変化と再接続時間の測り方 | mobile-proxy-tester が参考になる。ただし時間の数え方に問題がある |
 
 ---
 
@@ -23,7 +23,7 @@
 Android の画面を PC に映して操作するツール。広く使われている完成品。ここでは映像と音声を除き、shell 権限の常駐プロセスと adb 接続の作りだけを見た。
 
 - **基本**
-  - https://github.com/Genymobile/scrcpy / 読んだコミット `3d624f8bab1295f3e8afc104296024128f62189a` / 2026-12-12 / 版 5.1(`server/build.gradle:13`)
+  - https://github.com/Genymobile/scrcpy / 読んだコミット `3d624f8bab1295f3e8afc104296024128f62189a` / 2026-12-12 / バージョン 5.1(`server/build.gradle:13`)
   - 端末側は Java、PC 側は C。388 ファイル。Apache-2.0
   - 略記: `S/` = `server/src/main/java/com/genymobile/scrcpy/`
 
@@ -41,7 +41,7 @@ Android の画面を PC に映して操作するツール。広く使われて�
 - **ダミーの Context**
   - `ActivityThread` をリフレクションで作り、システムの Context を取り出す(`S/Workarounds.java:31-51,137-146`)。
   - それを包み、パッケージ名を `com.android.shell` と名乗る(`S/FakeContext.java:19,60-101`)。
-  - `getSystemService` で得た管理クラスの中の Context を差し替えるのは、クリップボード、Samsung の semclipboard、activity の 3 つだけ(`S/FakeContext.java:103-126`)。
+  - `getSystemService` で得た管理クラスの中の Context は、クリップボード、Samsung の semclipboard、activity の 3 つだけ差し替える(`S/FakeContext.java:103-126`)。
   - 他は `ServiceManager.getService` と `Stub.asInterface` で Binder を直接取る(`S/wrappers/ServiceManager.java:40-48`)。
 
 - **ConnectivityManager は使っていない**
@@ -52,7 +52,7 @@ Android の画面を PC に映して操作するツール。広く使われて�
 - **shell プロセスで通知(コールバック)を受けられるか**
   - 受けられる例はある。クリップボード(`S/control/Controller.java:144-163`)、画面の変化(`S/wrappers/DisplayManager.java:204-242`)。
   - 知らないメソッドが呼ばれても落ちないようにしている。`AbstractMethodError` を捕まえて、空の応答を書く(`S/wrappers/DisplayWindowListener.java:26-36`)。
-  - **通知は黙って来なくなることがある。** Android 14 では `DisplayListener` が何も送らない不具合があり、直接は検出できない。Android 15 の更新でまた壊れた(`S/display/DisplayMonitor.java:22-26`)。作者は別の通知に切り替えた。
+  - **通知は、エラーもなく届かなくなることがある。** Android 14 では `DisplayListener` が何も送らない不具合があり、直接は検出できない。Android 15 の更新でまた壊れた(`S/display/DisplayMonitor.java:22-26`)。作者は別の通知に切り替えた。
 
 - **PC が切れたことの検出(端末側)**
   - 制御スレッドが読み込みで待つ。切れると例外になり、それを「正常な終わり」として扱う(`S/control/Controller.java:279-291,321-330`)。
@@ -60,24 +60,24 @@ Android の画面を PC に映して操作するツール。広く使われて�
   - 書き込み側は EPIPE で気付く(`S/util/IO.java:71-87`)。相手が読まないときに備え、映像と音声だけ送信期限が 10 秒(`S/device/DesktopConnection.java:22,105-111`)。10 秒の理由は書かれていない。
 
 - **異常終了の後始末**
-  - 端末が外れるとサーバーは殺される(`S/CleanUp.java:18-22`)。だから別の `app_process` を先に起動し、戻す値を引数で渡す(`S/CleanUp.java:125-142`)。
+  - 端末が外れるとサーバーは強制終了される(`S/CleanUp.java:18-22`)。だから別の `app_process` を先に起動し、戻す値を引数で渡す(`S/CleanUp.java:125-142`)。
   - 子は `setsid()` で親から離れる。「端末によっては親と一緒に終わらされる」ため(`S/CleanUp.java:187-193`)。
-  - 子は標準入力を読んで待つ。-1 か例外なら親が死んだと見なし、設定を戻す(`S/CleanUp.java:210-222`)。**ポーリングも時間の決め打ちも無い。**
-  - 弱点(コードの順番から分かること): 設定を変えた後で子を起動している(`S/CleanUp.java:54-119`)。その間に死ぬと戻らない。端末の再起動にも対応しない。
+  - 子は標準入力を読んで待つ。-1 か例外なら親プロセスが終了したと見なし、設定を戻す(`S/CleanUp.java:210-222`)。**ポーリングも時間の決め打ちも無い。**
+  - 弱点(コードの順番から分かること): 設定を変えた後で子を起動している(`S/CleanUp.java:54-119`)。その間に終了すると戻らない。端末の再起動にも対応しない。
 
 - **adb reverse と forward の使い分け**
   - 既定は reverse。PC が先に待ち受け、端末がつなぎに来る。だから再試行が要らない(`app/src/adb/adb_tunnel.c:30-35`, `doc/develop.md:49-57`)。
   - 失敗したら forward に切り替える(`app/src/adb/adb_tunnel.c:132-146`)。古い Android で `adb connect` 経由だと reverse が使えない(`FAQ.md:82-89`)。
   - **forward は、端末で誰も待っていなくても connect が成功する。** そこで端末が 1 バイト送り、PC はそれを読めたら成功とする(`app/src/server.c:493-510`, `S/device/DesktopConnection.java:66-92`, `doc/develop.md:331-334`)。
   - つながったら、すぐトンネルの登録を消す(`app/src/server.c:720-722`)。
-  - 端末側がつなぐ前に死んだら、プロセスの監視が accept を中断する。永久に待たない(`app/src/server.c:772-785`)。
-  - 停止はソケットを閉じて 1 秒待ち、だめなら adb を殺す。端末が眠っていると、ソケットを閉じても待ちが解けない機種がある(`app/src/server.c:1142-1173`)。
+  - 端末側がつなぐ前に終了したら、プロセスの監視が accept を中断する。永久に待たない(`app/src/server.c:772-785`)。
+  - 停止はソケットを閉じて 1 秒待ち、だめなら adb を強制終了する。端末がスリープしていると、ソケットを閉じても待ちが解けない機種がある(`app/src/server.c:1142-1173`)。
 
 - **認証**: 無い。ソケット名に 31 ビットの乱数が入る(`app/src/server.c:1085-1092`)。目的は名前の衝突を避けること(`doc/develop.md:319-320`)。相手の UID は確かめず、先につないだ者が通る。
 
 - **複数台と復帰**: 再接続はしない。切れたら終わる(`app/src/scrcpy.c:100-107`)。端末はシリアル番号で選ぶ(`app/src/adb/adb.c:519-665`)。未認可の端末は別扱いで知らせる(`app/src/adb/adb.c:552-572`)。
 
-- **版とメーカーごとの回避策**(網羅ではない)
+- **バージョンとメーカーごとの回避策**(網羅ではない)
 
   | 対象 | 内容 | 場所 |
   |---|---|---|
@@ -104,8 +104,8 @@ Android の画面を PC に映して操作するツール。広く使われて�
 
 - **安全性**: 外部への通信は見当たらなかった。PC 側は 127.0.0.1 だけで待つ(`app/src/adb/adb_tunnel.c:14`)。PC から離れた adb サーバーを使う場合、通信は暗号化されない(`doc/tunnels.md:21-22`)。読んだ範囲で致命的な問題は無い。
 
-- **自作に効く点**
-  - 真似すること
+- **自作の参考になる点**
+  - 参考にすること
     - `/data/local/tmp` に置き、`app_process` で起動する(`doc/develop.md:73-87`)。
     - reverse を基本にし、どちらの向きでも相手の 1 バイトを確かめる(`app/src/server.c:493-510`)。
     - 監視の別プロセスを標準入力の EOF で動かす(`S/CleanUp.java:187-222`)。機内モードの戻し忘れに使える。
@@ -113,7 +113,7 @@ Android の画面を PC に映して操作するツール。広く使われて�
   - 避けること
     - 設定を変えてから監視を起動する順番。機内モードでは **監視が先、入れるのは後** にする。
     - 通知だけに頼ること。来なくなったときに気付く手段も要る(`S/display/DisplayMonitor.java:22-26`)。
-    - 版の違う adb を混ぜること。互いにサーバーを止め合う(`FAQ.md:94-103`)。
+    - バージョンの違う adb を混ぜること。互いにサーバーを止め合う(`FAQ.md:94-103`)。
 
 - **読んだ範囲**
   - 通読: `Server`、`CleanUp`、`Workarounds`、`FakeContext`、`DesktopConnection`、`IO`、`Settings`、主な wrappers、`DisplayMonitor`、`server.c`、`adb.c`、`adb_tunnel.c`、`util/intr.c`、`util/process.c`、`doc/develop.md`、`doc/tunnels.md`、`FAQ.md`
@@ -135,7 +135,7 @@ Android の画面を PC に映して操作するツール。広く使われて�
 
 - **IP の変え方**: 無し。**モバイル回線への固定**: 無し(向きが逆のため)。
 
-- **中継の作り**
+- **中継の構成**
   - 1 スレッドのイベントループ。mio 0.6.23 を使う。ロックは無い(`R/selector.rs:39-53`)。
   - 閉じた接続は、その回のイベントを全部処理してから取り除く。処理中に番号が使い回されるのを防ぐ(`R/selector.rs:42-43,89-104,110-123`)。
   - **置けない分はネットワークから読まない。** 送り先が詰まったら読み込みの監視を外し、空きができたら取りに行く(`DEVELOP.md:371-418`, `R/tcp_connection.rs:733-766`, `R/client.rs:322-351`)。メモリが増え続けない。
@@ -166,19 +166,19 @@ Android の画面を PC に映して操作するツール。広く使われて�
 
   | 値 | 用途 | 場所 | 根拠 |
   |---|---|---|---|
-  | 0x4000 | MTU | `A/GnirehtetService.java:47-48` | 測って決めたとある。数字は無い |
+  | 0x4000 | MTU | `A/GnirehtetService.java:47-48` | 測って決めたとある。数値の記載はない |
   | 120 秒 | UDP の無通信の期限 | `R/udp_connection.rs:38` | 記載なし |
   | 60 秒 | 期限切れのクリーンアップの間隔 | `R/relay.rs:31` | 記載なし |
   | 1 秒 / 5 秒 | adb サーバー再起動後の待ち(成功 / 失敗) | `relay-rust/src/adb_monitor.rs:49-50` | 記載なし |
   | 500 ms | APK 導入後の待ち | `relay-rust/src/main.rs:413-415` | 記載なし |
   | 5 秒 | スマホ側の再接続 | `A/RelayTunnelProvider.java:28` | 記載なし |
 
-- **テスト・実測**: adb の監視、バッファ、ヘッダーに単体テストがある。Rust 版は Java 版より CPU とメモリが少ないと書くが、数字は無い(`README.md:29-30`)。
+- **テスト・実測**: adb の監視、バッファ、ヘッダーに単体テストがある。Rust 版は Java 版より CPU とメモリが少ないと書くが、数値の記載はない(`README.md:29-30`)。
 
 - **安全性**: 既定の DNS は 8.8.8.8(`A/GnirehtetService.java:128-131`)。依存が古い(mio 0.6、net2 0.2)。部品として取り込むより、考え方だけ参考にするのがよい。
 
-- **自作に効く点**
-  - 真似すること: `host:track-devices` での抜き差しの検出。置けない分は読まない流量の調整。最初の数バイトでの到達確認。
+- **自作の参考になる点**
+  - 参考にすること: `host:track-devices` での抜き差しの検出。置けない分は読まない流量の調整。最初の数バイトでの到達確認。
   - 避けること: 接続ごとの大きな固定バッファ。全端末で共有するスレッドでの panic。adb につなぎ直したときに古い一覧を残すこと。
 
 - **読んだ範囲**
@@ -209,19 +209,19 @@ Android の画面を PC に映して操作するツール。広く使われて�
 - **モバイル回線への固定**: **無し。** 普通の `Socket().connect` でつなぐ(`K/proxy/MultiProxyServer.kt:299-306`)。Kotlin 全体を検索しても `ConnectivityManager`、`requestNetwork`、`TRANSPORT_CELLULAR` は無い。推測: スマホの Wi-Fi が入っていれば、家の回線から出る。
   - Windows 側は、Microsoft 関係の宛先を既定で PC から直接出す(`W/Core/SettingsStore.cs:31-34`, `W/Net/LocalProxy.cs:524-530`)。
 
-- **中継の作り**: 1 接続でスレッドを約 3 本ふさぐ(`K/proxy/MultiProxyServer.kt:562-572`)。接続数の上限は無い。推測: 同時接続が増えると、スレッドの枠(既定 64)が埋まって止まる。接続の期限は 12 秒、中継前の読み込みは 30 秒。
+- **中継の構成**: 1 接続でスレッドを約 3 本ふさぐ(`K/proxy/MultiProxyServer.kt:562-572`)。接続数の上限は無い。推測: 同時接続が増えると、スレッドの枠(既定 64)が埋まって止まる。接続の期限は 12 秒、中継前の読み込みは 30 秒。
 
 - **作者の失敗と対処方法**
 
   | 失敗 | 対処方法 | 場所 |
   |---|---|---|
   | TCP がつながっても、通信できるとは限らなかった | 実際に HTTP を通し、204 が返るかを見る | `W/Net/ConnectionManager.cs:297-334` |
-  | SOCKS5 の認証で版の 1 バイトを読み忘れ、永久に止まった | 読むようにした | `K/proxy/MultiProxyServer.kt:231-240` |
+  | SOCKS5 の認証でバージョンの 1 バイトを読み忘れ、永久に止まった | 読むようにした | `K/proxy/MultiProxyServer.kt:231-240` |
   | 先読みして戻す処理でバイトが消えた | 戻さない作りにした | `K/proxy/MultiProxyServer.kt:131-134` |
   | PC の VPN が名前解決を汚した | 名前のまま送り、スマホで解決する | `W/Net/LocalProxy.cs:251-256` |
   | accept の失敗 1 回で中継が全部止まった | 2 秒おきに 6 回まで再起動 | `K/proxy/MultiProxyServer.kt:77-107` |
 
-  - ただし生存確認は今も TCP の connect だけ(`W/Net/TetherMonitor.cs:82-97`, `W/Net/ConnectionManager.cs:465-477`)。adb forward では、スマホ側が死んでいても成功に見える(scrcpy の項を参照)。
+  - ただし生存確認は今も TCP の connect だけ(`W/Net/TetherMonitor.cs:82-97`, `W/Net/ConnectionManager.cs:465-477`)。adb forward では、スマホ側が停止していても成功に見える(scrcpy の項を参照)。
 
 - **複数台と復帰**: 1 台だけ(`W/Net/ConnectionManager.cs:163-164`)。複数台は予定(`docs/ROADMAP.md:20`)。再接続は 7 秒ごと(同 124-130)、監視は 1 秒ごと(同 443-485)。どれもポーリング。
 
@@ -237,8 +237,8 @@ Android の画面を PC に映して操作するツール。広く使われて�
   - UDP に対応とあるが、PC 側は CONNECT しか受けない(`docs/ARCHITECTURE.md:60-61` と `W/Net/LocalProxy.cs:340-344`)。
   - 分割された UDP は捨てるとあるが、その欄を見ていない(`docs/PROTOCOL.md:88` と `K/proxy/MultiProxyServer.kt:418-445`)。
 
-- **自作に効く点**
-  - 真似すること: 実際に HTTP を通して確かめる。名前解決はスマホ側で行う。adb サーバーと直接話す(`W/Adb/AdbServerClient.cs:45-217`)。
+- **自作の参考になる点**
+  - 参考にすること: 実際に HTTP を通して確かめる。名前解決はスマホ側で行う。adb サーバーと直接話す(`W/Adb/AdbServerClient.cs:45-217`)。
   - 避けること: connect だけの生存確認。SOCKS4 の受け付け。携帯回線に固定しない接続。固定 3.5 秒の待ち。
 
 - **読んだ範囲**
@@ -266,7 +266,7 @@ Android の画面を PC に映して操作するツール。広く使われて�
   - プロキシ越しに、IP を返すサイトへ要求を出す。毎回、新しい接続を張る(`P/sampler.py:68-86`)。
   - 通信会社の名前は、プロキシを通さず直接調べる。同じ IP は 2 度調べない(`P/lookup.py:136-166`)。
   - 失敗も 1 件として、エラーの内容とともに残す(`P/sampler.py:88-102`)。
-  - 時間の差には、逆戻りしない時計を使う。表示用の時刻は別に持つ(`P/sampler.py:21-22,53-54`)。
+  - 時間の差には、単調増加する時計(monotonic clock)を使う。表示用の時刻は別に持つ(`P/sampler.py:21-22,53-54`)。
 
 - **IP が変わるまでの時間(`rotate`)**
   - 最初に今の IP を見る。URL を呼ぶ。2 秒ごとに見て、違う IP が出たら終わり。60 秒で諦める(`P/sampler.py:185-226`)。
@@ -279,7 +279,7 @@ Android の画面を PC に映して操作するツール。広く使われて�
   - 遅延は 50% 点と 95% 点(`P/analysis.py:60-66,125-126`)。
   - 信頼区間、2 つの条件の比較、必要な回数の目安は **無い**。既定の 5 回(`P/cli.py:112`)に根拠は書かれていない。
 
-- **測り方の穴**(コードを読んで分かったこと)
+- **測り方の問題点**(コードを読んで分かったこと)
   1. **時間を数え始めるのが遅い。** URL の応答が来てから時計を始める(`P/sampler.py:206-207`)。コメントは「呼んでから」(`P/sampler.py:181`)。再接続が終わるまで応答をしない作りだと、かかった時間がほぼ 0 に見える。
   2. **間隔が粗い。** 2 秒おきに加え、断の間の 1 回は最長 20 秒待つ(`P/sampler.py:50`)。1 秒単位の差は見えない。
   3. **失敗した回が時間の集計から消える**(`P/analysis.py:159`)。中央値だけ見ると、良く見える。
@@ -295,7 +295,7 @@ Android の画面を PC に映して操作するツール。広く使われて�
   - 10 秒は、この会社の「10 秒に 1 回まで」という制限から来ている(`P/sampler.py:198-199`)。ほかは根拠の記載なし。
 
 - **テスト・実測**
-  - 127.0.0.1 に偽のプロキシを立て、IP を変える URL と通信会社の検索も同じサーバーで真似る(`tests/conftest.py:1-10,33-57`)。「応答は成功だが IP は同じ」という場合も試せる(`tests/conftest.py:39`)。
+  - 127.0.0.1 に偽のプロキシを立て、IP を変える URL と通信会社の検索も同じサーバーで再現する(`tests/conftest.py:1-10,33-57`)。「応答は成功だが IP は同じ」という場合も試せる(`tests/conftest.py:39`)。
   - 時計と待ちを外から差し替えるので、30 分の計測も一瞬で試せる(`tests/conftest.py:144-157`, `tests/test_tester.py:180-188`)。
   - 実際の回線の測定結果は無い。README の例はサンプルと明記している(`README.md:27`)。
 
@@ -305,12 +305,12 @@ Android の画面を PC に映して操作するツール。広く使われて�
 
 - **限界として作者が書いていること**: 通信会社の判定は IP の登録情報によるもので、携帯回線の証明ではない。携帯では多くの人が 1 つの IP を共有するので、同じ IP にまた当たるのは普通(`README.md:140-146`)。
 
-- **自作に効く点(Pixel 8 + povo の計測)**
-  - 真似すること
+- **自作の参考になる点(Pixel 8 + povo の計測)**
+  - 参考にすること
     - 失敗も含めた 1 件ごとの記録を CSV に残す(列は `P/cli.py:201-215`)。
     - 「既に見た IP」を「変わらなかった」と分けて数える。
     - IP と /24 の両方で種類を数える。
-    - 逆戻りしない時計、毎回新しい接続、時計を差し替えられるテスト。
+    - 単調増加する時計(monotonic clock)、毎回新しい接続、時計を差し替えられるテスト。
   - 変えること
     - 時計は **コマンドを出す直前** に始める。コマンドの応答、回線の断、回線の復帰、最初に通信できた時刻、新しい IP の確認、を別々に残す。
     - 端末側の時刻は、通知(`onLost`、`onAvailable`)から取る。外からの確認は裏付けに使う。
@@ -329,8 +329,8 @@ Android の画面を PC に映して操作するツール。広く使われて�
 
 - **基本**: https://github.com/nth-zik/cb-pro-proxy / `7c060647aeea99d61e1ef4020bae1014dba00549` / 2026-09-10 / v1.0.44 / Kotlin 5,303 行と React Native。MIT。略記: `C/` = `android/app/src/main/java/com/cbv/vpn/`
 - **IP の変え方**: 無し。
-- **モバイル回線への固定**: 無し。複数の回線から選ぶ予備の処理では、Wi-Fi を携帯より優先する(`C/TCPConnection.kt:103-108`)。自作で写すと逆効果になる。
-- **中継の作り**: パケットが無いと、最大 10〜200 ms 眠って見直す(`C/VPNConnectionService.kt:616-628,760-791`)。接続ごとにスレッドを作る。UDP は DNS だけ。DNS は **プロキシを通さず直接** 出る(`C/UDPHandler.kt:37-51`)。
+- **モバイル回線への固定**: 無し。複数の回線から選ぶ予備の処理では、Wi-Fi を携帯より優先する(`C/TCPConnection.kt:103-108`)。自作で同じ処理を使うと逆効果になる。
+- **中継の構成**: パケットが無いと、最大 10〜200 ms スリープして確認し直す(`C/VPNConnectionService.kt:616-628,760-791`)。接続ごとにスレッドを作る。UDP は DNS だけ。DNS は **プロキシを通さず直接** 出る(`C/UDPHandler.kt:37-51`)。
 - **復帰**
   - **良い点: 世代番号。** 接続と切断のたびに番号を 1 増やし、遅れて動いた古い処理は番号が違えば何もしない(`C/VPNConnectionPolicy.kt:14-40`)。人が止めた後に自動で復活する事故と、古い停止コマンドが新しい接続を切る事故を防ぐ。テストもある(`android/app/src/test/java/com/cbv/vpn/VPNReconnectTest.kt:89-96,166-174`)。
   - 回線の変化は `CONNECTIVITY_ACTION` をマニフェストで受ける(`android/app/src/main/AndroidManifest.xml:63`)。`registerNetworkCallback` は無い。推測: Android 7 以降向けのアプリには届かないので、実際には働かない。テストは受信処理を直接呼ぶため、これに気付けない(`VPNReconnectTest.kt:53-55`)。
@@ -339,7 +339,7 @@ Android の画面を PC に映して操作するツール。広く使われて�
   - 操作のレシーバーが公開されていて、権限の確認が無い(`android/app/src/main/AndroidManifest.xml:50-65`)。スマホの中の別のアプリが、通信先のプロキシを書き換えられる。
   - プロキシのパスワードを普通の設定ファイルに保存する(`C/VPNConnectionService.kt:79-90`)。README は安全な保管場所に置くと書く(`README.md:54`)。
   - 公開用の署名鍵の管理に問題がある(悪用を避けるため、場所と詳細は省いた)。
-- **自作に効く点**: 世代番号は真似する。再接続の途中で次のコマンドが来たときに使える。眠って見直すループ、固定の待ち、権限の無いレシーバーは避ける。
+- **自作の参考になる点**: 世代番号は参考にする。再接続の途中で次のコマンドが来たときに使える。スリープして確認し直すループ、固定の待ち、権限の無いレシーバーは避ける。
 - **読んだ範囲**: `VPNConnectionPolicy`、`ConnectionManager`、`UDPHandler`、テスト、マニフェストを通読。`VPNConnectionService`(1-860)、`VPNIntentReceiver`(1-262, 560-766)、`TCPConnection`(1-330)は一部。iOS、画面、`docs/`、`VPNModule.kt` は読んでいない。
 
 ---

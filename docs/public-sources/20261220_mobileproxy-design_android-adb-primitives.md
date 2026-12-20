@@ -18,5 +18,5 @@ AOSP は `android16-release` ブランチ。Pixel 8 の実機のビルドとは�
 | P11 | povo はトッピングが無いと最大 128kbps。180 日間有効なトッピングが無いと利用停止の判定対象になる | [povo2.0 の確認事項](https://povo.jp/en/information/)（2026-12-20 閲覧） |
 | P13 | 登録済みの eSIM を有効にする `switchToSubscription` は、`WRITE_EMBEDDED_SUBSCRIPTIONS` を持つ呼び出し元なら利用者の同意画面を出さずに進む。shell はこの権限を宣言している。2 枚のうちどちらの枠に入れるか(portIndex)も指定できる | [telephony](https://android.googlesource.com/platform/frameworks/opt/telephony/+/3449e9e2cd2738d8cdeb88514498f728622e3a6b) `src/java/com/android/internal/telephony/euicc/EuiccController.java` 1154-1265 行、2179-2183 行。frameworks/base `packages/Shell/AndroidManifest.xml` 66 行 |
 | P14 | 既定のデータ SIM を替える `setDefaultDataSubId` に要るのは `MODIFY_PHONE_STATE`。shell はこれを宣言している | 同 `subscription/SubscriptionManagerService.java` 3197-3221 行。`AndroidManifest.xml` 258 行 |
-| P15 | `cmd phone` には、eSIM の切り替えや既定のデータ SIM の変更をするコマンドが見当たらない。使うなら、端末側のプログラムから API を呼ぶことになる | P7 と同じ版の `TelephonyShellCommand.java` のコマンドの一覧 |
-| P16 | 通信要求に SIM を指定すると、その SIM の側で処理するかが判定される。2 枚同時にデータを流せるかは、端末が許す同時接続数などに左右される。このソースだけでは Pixel 8 の答えは出ない | 同 `data/PhoneSwitcher.java` 1195-1245 行、1486-1512 行 |
+| P15 | `cmd phone` には、eSIM の切り替えや既定のデータ SIM の変更をするコマンドが見当たらない。使うなら、端末側のプログラムから API を呼ぶことになる | P7 と同じバージョンの `TelephonyShellCommand.java` のコマンドの一覧 |
+| P16 | 通信要求に SIM を指定すると、その SIM で処理するかが判定される。2 枚同時にデータを流せるかは、端末が許す同時接続数などに左右される。このソースだけでは Pixel 8 の答えは出ない | 同 `data/PhoneSwitcher.java` 1195-1245 行、1486-1512 行 |

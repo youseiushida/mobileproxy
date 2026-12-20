@@ -1,5 +1,5 @@
 //! IP を変える「方法」と「切っておく時間」の組み合わせを、回線ごとの結果から選ぶ。
-//! 選び方は覚えた記録だけから決まる。
+//! 選び方は記憶した結果だけで決まる。
 
 use serde::{Deserialize, Serialize};
 use std::time::Duration;

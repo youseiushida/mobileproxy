@@ -95,7 +95,7 @@ private class Agent(context: Context, socketName: String) {
         }
     }
 
-    /** 最初の無線の状態が分かってから名乗る。前回切ったままなら、何を戻せばよいかも伝える。 */
+    /** 最初の無線の状態が分かってから準備完了を報告する。前回切ったままなら、何を戻せばよいかも伝える。 */
     private fun hello(radioOff: Boolean) {
         val already = JSONArray()
         if (radioOff) already.put("airplane")

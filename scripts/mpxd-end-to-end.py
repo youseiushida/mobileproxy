@@ -49,7 +49,7 @@ def api(method, path, body=None):
 
 
 class Events:
-    """イベントを SSE で受け取る。決めた間隔で聞き直すのではなく、届くまで待つ。"""
+    """イベントを SSE で受け取る。決めた間隔で問い合わせ直すのではなく、届くまで待つ。"""
 
     def __init__(self, after=0):
         headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "text/event-stream", "Last-Event-ID": str(after)}
@@ -128,20 +128,20 @@ def basic(_):
     check("IPv4 と IPv6 を確かめられている", ips.keys() == {"ipv4", "ipv6"})
     got = {name: curl(IP_URL, proxy=proxy) for name, proxy in
            [("HTTP の CONNECT", f"http://{HTTP}"), ("SOCKS5(名前はスマホ側で解決)", f"socks5h://{SOCKS}")]}
-    got["HTTP の通常の要求"] = curl("http://icanhazip.com/", proxy=f"http://{HTTP}")
+    got["通常の HTTP リクエスト"] = curl("http://icanhazip.com/", proxy=f"http://{HTTP}")
     for name, (code, _, _, ip) in got.items():
-        check(f"{name}: 出口が管理 API の言う IP と同じで、自宅の IP ではない", code == 0 and ip in ips.values() and ip != home)
+        check(f"{name}: 出口が管理 API が返す IP と同じで、自宅の IP ではない", code == 0 and ip in ips.values() and ip != home)
     for name, url, options, want in [
         ("パスワード違い", IP_URL, {"password": "x"}, (407, "authentication_required")),
-        ("無い回線", IP_URL, {"line": "other"}, (502, "unknown_line")),
+        ("存在しない回線", IP_URL, {"line": "other"}, (502, "unknown_line")),
         ("スマホ自身への接続", "https://127.0.0.1/", {}, (403, "destination_denied")),
         ("スマホの内部ネットワークへの接続", "https://192.168.0.1/", {}, (403, "destination_denied")),
-        ("無い名前", "https://nothing.invalid/", {}, (502, "dns_failed")),
+        ("存在しないホスト名", "https://nothing.invalid/", {}, (502, "dns_failed")),
     ]:
         _, status, reason, _ = curl(url, proxy=f"http://{HTTP}", **options)
         check(f"拒否する: {name}", (status, reason) == want, f"{status} {reason}")
     api("PUT", "/lines/test/enabled", b"false")
-    check("拒否する: 使わない設定の回線", curl(IP_URL, proxy=f"http://{HTTP}")[1:3] == (502, "line_disabled"))
+    check("拒否する: 無効にした回線", curl(IP_URL, proxy=f"http://{HTTP}")[1:3] == (502, "line_disabled"))
     api("PUT", "/lines/test/enabled", b"true")
 
 
