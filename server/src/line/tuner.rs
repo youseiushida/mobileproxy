@@ -7,9 +7,9 @@ use std::time::Duration;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Method {
-    /// モバイルデータの入切。電話と SMS は止まらない。
+    /// モバイルデータのオン・オフ。電話と SMS は止まらない。
     Data,
-    /// 機内モードの入切。
+    /// 機内モードのオン・オフ。
     Airplane,
 }
 

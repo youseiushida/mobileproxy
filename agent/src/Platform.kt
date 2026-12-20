@@ -26,7 +26,7 @@ object Platform {
         override fun getAttributionSource(): AttributionSource =
             AttributionSource.Builder(Process.SHELL_UID).setPackageName(SHELL).build()
 
-        /** サービスが持つ Context も差し替える。元のままだと、呼び出し元の名前と UID が食い違って断られる。 */
+        /** サービスが持つ Context も差し替える。元のままだと、呼び出し元の名前と UID が食い違って拒否される。 */
         override fun getSystemService(name: String): Any? = super.getSystemService(name)?.also { service ->
             ignoring {
                 service.javaClass.getDeclaredField("mContext").apply { isAccessible = true }.set(service, this)

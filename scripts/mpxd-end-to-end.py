@@ -1,9 +1,9 @@
-"""mpxd を本物のスマホで動かし、利用者の窓口と管理 API だけから動作を確かめる。標準ライブラリと curl だけを使う。
+"""mpxd を本物のスマホで動かし、プロキシと管理 API だけから動作を確かめる。標準ライブラリと curl だけを使う。
 
 使い方: python -I scripts/mpxd-end-to-end.py <mpxd> <adb> <agent.jar> <端末のシリアル> <項目>...
 項目:
-  basic    出口がモバイル回線であること、窓口の断り方
-  rotate   IP を 8 回変える。変更中の断り方
+  basic    出口がモバイル回線であること、プロキシのエラー応答
+  rotate   IP を 8 回変える。変更中のエラー応答
   crash    切っている最中に mpxd を強制終了し、スマホが元に戻るか
   unplug   切っている最中に adb サーバーを止め(USB の切断の代わり)、スマホが戻り、回線も復帰するか
   limit    戻す指示が届かないまま上限の時間が過ぎたら、agent が自分で戻すか(agent を直接動かす)
@@ -49,7 +49,7 @@ def api(method, path, body=None):
 
 
 class Events:
-    """出来事を SSE で受け取る。決めた間隔で聞き直すのではなく、届くまで待つ。"""
+    """イベントを SSE で受け取る。決めた間隔で聞き直すのではなく、届くまで待つ。"""
 
     def __init__(self, after=0):
         headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "text/event-stream", "Last-Event-ID": str(after)}
@@ -62,7 +62,7 @@ class Events:
                 seen.append(json.loads(line[6:]))
                 if want(seen[-1]):
                     return seen
-        raise SystemExit("出来事の流れが終わった")
+        raise SystemExit("イベントの流れが終わった")
 
 
 def last_id():
@@ -70,7 +70,7 @@ def last_id():
 
 
 def curl(*args, proxy=None, password=PASSWORD, line="test"):
-    """(終了番号, HTTP の番号, 断った理由, 中身)"""
+    """(終了番号, HTTP のステータスコード, 拒否した理由, 中身)"""
     via = ["--proxy", proxy, "--proxy-user", f"me-line-{line}:{password}"] if proxy else []
     r = subprocess.run(["curl", "-sS", "-m", "40", "-D", "-", *via, *args], capture_output=True)
     head, body = [], r.stdout
@@ -135,13 +135,13 @@ def basic(_):
         ("パスワード違い", IP_URL, {"password": "x"}, (407, "authentication_required")),
         ("無い回線", IP_URL, {"line": "other"}, (502, "unknown_line")),
         ("スマホ自身への接続", "https://127.0.0.1/", {}, (403, "destination_denied")),
-        ("スマホの内側の網への接続", "https://192.168.0.1/", {}, (403, "destination_denied")),
+        ("スマホの内部ネットワークへの接続", "https://192.168.0.1/", {}, (403, "destination_denied")),
         ("無い名前", "https://nothing.invalid/", {}, (502, "dns_failed")),
     ]:
         _, status, reason, _ = curl(url, proxy=f"http://{HTTP}", **options)
-        check(f"断る: {name}", (status, reason) == want, f"{status} {reason}")
+        check(f"拒否する: {name}", (status, reason) == want, f"{status} {reason}")
     api("PUT", "/lines/test/enabled", b"false")
-    check("断る: 使わない設定の回線", curl(IP_URL, proxy=f"http://{HTTP}")[1:3] == (502, "line_disabled"))
+    check("拒否する: 使わない設定の回線", curl(IP_URL, proxy=f"http://{HTTP}")[1:3] == (502, "line_disabled"))
     api("PUT", "/lines/test/enabled", b"true")
 
 
@@ -160,7 +160,7 @@ def rotate(_):
     again = api("POST", "/lines/test/rotate")
     check("変更中の 2 つ目の指示は、同じ操作に合流する", again == (202, {"operation": first["operation"], "joined": True}))
     refused = curl(IP_URL, proxy=f"http://{HTTP}")
-    check("断る: 変更中", refused[1:3] == (502, "line_not_ready"), f"{refused[1]} {refused[2]}")
+    check("拒否する: 変更中", refused[1:3] == (502, "line_not_ready"), f"{refused[1]} {refused[2]}")
     events.until(lambda e: e["type"] == "rotation_finished")
 
 

@@ -175,7 +175,7 @@ impl Phone for Android {
     }
 }
 
-/// 端末の抜き差しを見張る。adb サーバーがいなければ起動する。
+/// 端末の抜き差しを監視する。adb サーバーがいなければ起動する。
 pub async fn track(adb: Adb, retry: Duration, devices: watch::Sender<Devices>) {
     loop {
         let result: io::Result<()> = async {

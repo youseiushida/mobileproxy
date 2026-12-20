@@ -102,7 +102,7 @@ pub enum Effect {
     Save,
 }
 
-/// 外へ知らせる出来事。
+/// 外部へ通知するイベント。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Record {
@@ -372,7 +372,7 @@ impl Line {
                 let method = self.rotation.as_ref().map(|r| r.recipe.method);
                 self.finish(Outcome::Failed, Some("restore_timeout"));
                 self.enter(Phase::Waiting, Some("restore_timeout".into()));
-                // 命令が届いていなかった場合に備え、もう一度戻す
+                // コマンドが届いていなかった場合に備え、もう一度戻す
                 self.out.extend(method.map(|m| Effect::Phone(PhoneCommand::Restore(m))));
             }
             Phase::Observing => self.start_observation(),

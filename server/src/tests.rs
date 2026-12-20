@@ -1,4 +1,4 @@
-//! 窓口から回線まで通しで確かめる。スマホと、IP を返す窓口だけを偽物にする。
+//! プロキシから回線まで E2E で確かめる。スマホと、IP を返すサービスだけをモックにする。
 
 use crate::events::EventLog;
 use crate::fleet::Fleet;
@@ -164,7 +164,7 @@ impl Server {
         self.api_with(TOKEN, method, path, body).await
     }
 
-    /// SSE で最初から読み、合う出来事が来るまで待つ。
+    /// SSE で最初から読み、合うイベントが来るまで待つ。
     async fn wait(&self, want: impl Fn(&Value) -> bool) -> Value {
         let mut s = TcpStream::connect(self.api).await.unwrap();
         let request = format!("GET /events HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\nAccept: text/event-stream\r\n\r\n");
@@ -175,13 +175,13 @@ impl Server {
                 return event;
             }
         }
-        panic!("出来事の流れが終わった");
+        panic!("イベントの流れが終わった");
     }
 
-    /// CONNECT の返事の先頭部分と、その後の接続。
+    /// CONNECT の応答の先頭部分と、その後の接続。
     async fn connect(&self, auth: &str, target: &str) -> (String, BufReader<TcpStream>) {
         let mut s = TcpStream::connect(self.http).await.unwrap();
-        // 先頭部分と同時に届いた中身も、失わずに宛先へ送られること
+        // 先頭部分と同時に届いたデータも、失わずに宛先へ送られること
         let request = format!("CONNECT {target} HTTP/1.1\r\nProxy-Authorization: Basic {auth}\r\n\r\nhello\n");
         s.write_all(request.as_bytes()).await.unwrap();
         let mut s = BufReader::new(s);
@@ -212,7 +212,7 @@ async fn 指定した回線から出る() {
 }
 
 #[tokio::test]
-async fn 使えなければ別の回線に替えずに断る() {
+async fn 使えなければ別の回線に替えずに拒否する() {
     let server = start(&["a", "b"], 0).await;
     assert_eq!(server.api("PUT", "/lines/b/enabled", "false").await.0, 200);
     for (auth, target, status, error) in [
@@ -274,7 +274,7 @@ async fn ipを変え_効いた方法を覚え_使用中の接続は異常終了�
 }
 
 #[tokio::test]
-async fn 残す回線の数を割るなら断る() {
+async fn 残す回線の数を割るなら拒否する() {
     let server = start(&["a", "b"], 1).await;
     server.api("PUT", "/lines/b/enabled", "false").await;
     let (status, answer) = server.api("POST", "/lines/a/rotate", "").await;
@@ -284,7 +284,7 @@ async fn 残す回線の数を割るなら断る() {
 }
 
 #[tokio::test]
-async fn 管理apiの断り方() {
+async fn 管理apiのエラー応答() {
     let server = start(&["a"], 0).await;
     assert_eq!(server.api_with("wrong", "GET", "/lines", "").await.0, 401);
     for (method, path, body, status) in [

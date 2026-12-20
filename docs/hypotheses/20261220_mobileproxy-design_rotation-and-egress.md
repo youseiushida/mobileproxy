@@ -1,10 +1,10 @@
-# 仮説: 回線の張り直しと出口
+# 仮説: 回線の再接続と出口
 
 P の番号は `docs/public-sources/20261220_mobileproxy-design_android-adb-primitives.md`。F の番号は `docs/public-sources/20261220_mobileproxy-design_github-mobile-proxy-survey.md`。どれも Pixel 8 では未検証。
 
 | 記号 | 仮説 | 根拠 |
 |---|---|---|
-| H1 | shell 権限の `app_process` から、モバイル網のコールバックと無線の状態を受け取り続けられ、`requestNetwork` で網を保持できる | P2・P3・P6・P12・F1、`docs/public-sources/20261220_mobileproxy-design_reference-oss-review.md` の scrcpy |
+| H1 | shell 権限の `app_process` から、モバイル回線のコールバックと無線の状態を受け取り続けられ、`requestNetwork` でネットワークを保持できる | P2・P3・P6・P12・F1、`docs/public-sources/20261220_mobileproxy-design_reference-oss-review.md` の scrcpy |
 | H2 | 同じプロセスで `bindSocket` すれば、Wi-Fi がオンでも出口はモバイル回線になる（常時接続の VPN が無い場合） | P5・F7・F8 |
 | H3 | 「`onLost`」と「`STATE_POWER_OFF`」の両方を待てば、切れたことを確かめてから戻せる。ただし新しい IP を得るには、切れた後にさらに保つ時間が要る場合がある | P1・P4・P6・F2 |
 | H4 | **Pixel 8a + povo では否定。** モバイルデータだけの切り替えでは、30 秒まで切っても IP は変わらなかった。ほかの回線では変わることがある | P7・F3、`docs/measurements/20261220_mobileproxy-design_pixel8a-rotation.md` |

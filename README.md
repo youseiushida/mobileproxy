@@ -15,31 +15,30 @@ $ curl -x http://127.0.0.1:8080 -U 'alice-line-povo:<パスワード>' https://i
 203.0.113.87
 ```
 
-- **スマホにアプリを入れない。root も要らない。** `adb` で小さなプログラムを送り、その場で動かす。
-- **自宅の回線に漏らさない。** 名前の解決も含めてモバイル回線だけを使い、使えなければ断る。別の回線にも勝手に替えない。
-- **IP が変わったことを、外から見て確かめる。** 変える方法と切っておく時間は、回線ごとに試して覚える。通信会社を前提にしない。
-- **落ちてもスマホを元に戻す。** IP を変えている途中で mpxd を強制終了しても、スマホが自分で機内モードを解除する。
+- スマホにアプリを入れる必要も、root にする必要もない。
+- モバイル回線が使えないときはエラーを返す。自宅の回線に切り替わることはない。
+- IP が実際に変わったかを、外部のサービスで確認してから通知する。
 
 ## 状態
 
-個人で開発中。**スマホ 1 台では、ひととおり動くことを確かめてある**([記録](docs/measurements/20261221_mobileproxy-implementation_end-to-end.md))。
+個人で開発中。**スマホ 1 台での動作は確認済み**([テスト結果](docs/measurements/20261221_mobileproxy-implementation_end-to-end.md))。
 
-| | 確かめた | まだ確かめていない |
+| | 確認済み | 未確認 |
 |---|---|---|
 | スマホ | Pixel 8a(Android 16) | ほかの機種 |
 | 回線 | povo(LTE) | ほかの通信会社、5G |
-| サーバー | Windows 11。Linux は Docker の中で、USB を直接つながずに | Linux に USB を直接つないだ場合 |
-| 使い方 | 100 本の同時接続、IP の変更の繰り返し | 2 台以上の同時使用、何日も続けた運転、通信中に USB ケーブルを抜いた場合 |
+| サーバー | Windows 11、Linux(Docker。スマホは Windows 経由で接続) | Linux にスマホを USB で直接接続した場合 |
+| 使い方 | 100 本の同時接続、IP の連続変更 | 2 台以上の同時使用、数日以上の連続稼働、使用中の USB ケーブルの抜き差し |
 
-対応していないもの: UDP(HTTP/3 など)、1 台での複数回線、iPhone、USB モデム。
+非対応: UDP(HTTP/3 など)、1 台のスマホで複数回線、iPhone、USB モデム。
 
 ## 目次
 
 - [必要なもの](#必要なもの)
 - [インストール](#インストール)
 - [使い方](#使い方)
-- [安全に使うために](#安全に使うために)
-- [文書](#文書)
+- [セキュリティ](#セキュリティ)
+- [ドキュメント](#ドキュメント)
 - [開発](#開発)
 - [謝辞](#謝辞)
 - [コントリビュート](#コントリビュート)
@@ -47,9 +46,9 @@ $ curl -x http://127.0.0.1:8080 -U 'alice-line-povo:<パスワード>' https://i
 
 ## 必要なもの
 
-動かすとき:
+実行に必要なもの:
 
-- Android 12 以上のスマホと、データ通信のできる USB ケーブル
+- Android 12 以上のスマホと、データ通信対応の USB ケーブル
 - `adb`(Google の Android SDK Platform-Tools)
 
 | OS | `adb` の入れ方 |
@@ -57,12 +56,12 @@ $ curl -x http://127.0.0.1:8080 -U 'alice-line-povo:<パスワード>' https://i
 | Windows | `winget install Google.PlatformTools`。その後、ターミナルを開き直す |
 | Debian / Ubuntu | `sudo apt install adb` と `sudo usermod -aG plugdev $USER`。その後、ログインし直す |
 
-ビルドするとき(配布物はまだ無い):
+ビルドに必要なもの(ビルド済みバイナリの配布はまだない):
 
 - Rust 1.98 以上
 - JDK 17、[Kotlin 2.5.0](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0) の `kotlin-compiler-2.5.0.zip` を展開したもの
 - Android SDK の `platforms;android-36` と `build-tools;36.1.0`
-- Windows では Git Bash(`build.sh` を動かすため)
+- Windows では Git Bash(`build.sh` の実行に使う)
 
 ## インストール
 
@@ -74,60 +73,60 @@ cd server
 cargo build --release --locked                                           # PC 側。target/release/mpxd ができる
 ```
 
-### 2. スマホをつなぐ
+### 2. スマホを接続する
 
 1. 「設定 → デバイス情報 → ビルド番号」を 7 回押し、開発者向けオプションを出す。
-2. 開発者向けオプションで「USB デバッグ」をオンにし、PC につなぐ。
+2. 開発者向けオプションで「USB デバッグ」をオンにし、PC に接続する。
 
 ### 3. 設定する
 
 ```sh
 cp config.example.toml config.toml
-cp credentials.example.toml credentials.toml    # 見本の値は公開されている。必ず変える
+cp credentials.example.toml credentials.toml    # サンプルの値は必ず変更する
 target/release/mpxd --check config.toml
 ```
 
-`--check` は、足りないものと直し方を表示する。つないだスマホの番号も表示するので、`config.toml` の `serial` に書く。
+`--check` は、不足しているものと対処方法を表示する。接続中のスマホのシリアル番号も表示されるので、`config.toml` の `serial` に書く。
 
 ```
 OK  adb: ポート 5037 で動いている
 NG  スマホ pixel8a: 見つからない(absent)
-      → USB でつなぎ、スマホの開発者向けオプションで「USB デバッグ」をオンにする。…
---  設定に無い端末: 0123456789ABCD  Pixel 8a
-      → 使うなら、[[phone]] の serial にこの番号を書く
+      → USB で接続し、スマホの開発者向けオプションで「USB デバッグ」をオンにする。…
+--  未登録の端末: 0123456789ABCD  Pixel 8a
+      → 使う場合は、[[phone]] の serial にこのシリアル番号を書く
 ```
 
-設定の項目の意味は [`config.example.toml`](server/config.example.toml) に書いてある。
+各項目の説明は [`config.example.toml`](server/config.example.toml) にある。
 
-### 4. 動かす
+### 4. 起動する
 
 ```sh
 target/release/mpxd config.toml
 ```
 
-止めるときは Ctrl-C。常に動かす方法は[常駐のさせ方](docs/guides/20261221_mobileproxy-server_running-as-a-service.md)を参照。
+終了は Ctrl-C。PC の起動時に自動で始める方法は[サービスとして動かす](docs/guides/20261221_mobileproxy-server_running-as-a-service.md)を参照。
 
 ## 使い方
 
 ### プロキシ
 
-使う回線は、ユーザー名に書く。形は `<利用者>-line-<回線>`。
+使う回線は、ユーザー名で `<利用者>-line-<回線>` のように指定する。
 
 ```sh
 curl -x http://127.0.0.1:8080    -U 'alice-line-povo:<パスワード>' https://example.com/
 curl -x socks5h://127.0.0.1:1080 -U 'alice-line-povo:<パスワード>' https://example.com/
 ```
 
-スマホを増やすには、`config.toml` に `[[phone]]` と `[[line]]` を 1 組足す。プロキシリストは、回線ごとに 1 行になる。
+スマホを増やすには、`config.toml` に `[[phone]]` と `[[line]]` を追加する。プロキシリストは、回線ごとに 1 行になる。
 
 ```
 http://alice-line-povo1:<パスワード>@<サーバー>:8080
 http://alice-line-povo2:<パスワード>@<サーバー>:8080
 ```
 
-1 台のスマホが同時に持つ IP は 1 組(IPv4 と IPv6)。同じ回線を使うクライアントは同じ IP を共有し、IP を変えると全員の接続が切れる。
+1 台のスマホで同時に使える IP は 1 つ(IPv4 と IPv6 が各 1 つ)。同じ回線を使うクライアントは同じ IP を共有し、IP を変えるとその回線の接続がすべて切れる。
 
-断られた理由は、返事の `X-Mproxy-Error` にある。
+HTTP プロキシがエラーを返したときは、理由が `X-Mproxy-Error` ヘッダーに入る。
 
 ### 管理 API
 
@@ -135,66 +134,66 @@ http://alice-line-povo2:<パスワード>@<サーバー>:8080
 AUTH='Authorization: Bearer <api_token>'
 curl -H "$AUTH" http://127.0.0.1:8081/lines                                 # 状態と今の IP
 curl -H "$AUTH" -X POST http://127.0.0.1:8081/lines/povo/rotate             # IP を変える
-curl -H "$AUTH" -X PUT -d false http://127.0.0.1:8081/lines/povo/enabled    # 使わない(true で戻す)
-curl -H "$AUTH" 'http://127.0.0.1:8081/events?after=0'                      # 出来事の一覧
-curl -H "$AUTH" -N -H 'Accept: text/event-stream' http://127.0.0.1:8081/events   # 出来事を受け取り続ける
+curl -H "$AUTH" -X PUT -d false http://127.0.0.1:8081/lines/povo/enabled    # 無効にする(true で有効)
+curl -H "$AUTH" 'http://127.0.0.1:8081/events?after=0'                      # イベント一覧
+curl -H "$AUTH" -N -H 'Accept: text/event-stream' http://127.0.0.1:8081/events   # イベントをリアルタイムで受信
 ```
 
-`rotate` は受け付けた時点で返事をする。結果は、出来事 `rotation_finished` の `result`(`changed`、`unchanged`、`failed`)で分かる。
+`rotate` は、IP の変更が終わる前に応答を返す。結果は、`rotation_finished` イベントの `result`(`changed`、`unchanged`、`failed`)で確認する。
 
-断る理由の一覧、IP を変える正しい手順、複数のクライアントでの注意は、[使う側のソフトウェアを作る人への説明](docs/guides/20261221_mobileproxy-client_integration.md)にまとめてある。LLM に作らせるときも、これを渡せばよい。
+エラーの一覧、IP を変える手順、複数のクライアントで使うときの注意は、[クライアント開発ガイド](docs/guides/20261221_mobileproxy-client_integration.md)にある。LLM にクライアントを作らせるときは、このガイドを渡すとよい。
 
-## 安全に使うために
+## セキュリティ
 
-- **プロキシの窓口は暗号化されない。** 見本の設定では、この PC からしか使えない。ほかの機械から使うなら、VPN など信頼できる網の中だけで待ち受けること。インターネットに直接公開しない。
-- 管理 API は、ループバック以外で待ち受けるなら TLS の設定が必須。無ければ起動しない。
-- `credentials.toml` と `config.toml` は git の対象から外してある。
-- IP の確認には、設定に書いた外部のサービスを使う。見本のものは第三者のサービスなので、できれば自分で用意したものに替える。
-- USB デバッグを許可した PC は、スマホを広く操作できる。普段使いのスマホではなく、専用のスマホを勧める。
-- 使う回線と接続先の利用規約は、自分で確かめること。
+- **プロキシへの接続は暗号化されない。** サンプルの設定では、同じ PC からしか接続できない。ほかの PC から使う場合は、VPN など信頼できるネットワークの中だけで使い、インターネットに直接公開しないこと。
+- 管理 API をほかの PC から使う場合は、TLS の設定が必須。設定がないと起動しない。
+- `credentials.toml` と `config.toml` は `.gitignore` に入れてある。
+- IP の確認には外部のサービスを使う。サンプルの設定では第三者のサービスを指定しているので、できれば自分で用意したものに変える。
+- USB デバッグを許可すると、PC からスマホの多くの機能を操作できるようになる。普段使いのスマホではなく、専用のスマホを使うことを勧める。
+- 回線と接続先の利用規約は、各自で確認すること。
 
-## 文書
+## ドキュメント
 
-| 知りたいこと | 文書 |
+| 内容 | リンク |
 |---|---|
-| このリポジトリに何を入れ、何を入れないか | [AGENTS.md](AGENTS.md) |
-| 仕組みと、そうした理由 | [設計](docs/designs/20261220_mobileproxy-design_architecture.md) |
-| 使う側のソフトウェアの作り方 | [説明](docs/guides/20261221_mobileproxy-client_integration.md) |
-| 常駐のさせ方 | [説明](docs/guides/20261221_mobileproxy-server_running-as-a-service.md) |
-| 実機で測った結果 | [docs/measurements/](docs/measurements/) |
-| 使っているライブラリの安全確認 | [記録](docs/public-sources/20261221_mobileproxy-implementation_dependencies-and-adb.md) |
-| ほかの実装 56 件の調査 | [まとめ](docs/public-sources/20261220_mobileproxy-survey_overview.md) |
+| 開発方針と対象範囲 | [AGENTS.md](AGENTS.md) |
+| 仕組みと設計の理由 | [設計書](docs/designs/20261220_mobileproxy-design_architecture.md) |
+| クライアントの作り方 | [クライアント開発ガイド](docs/guides/20261221_mobileproxy-client_integration.md) |
+| PC の起動時に自動で始める | [サービスとして動かす](docs/guides/20261221_mobileproxy-server_running-as-a-service.md) |
+| 実機での測定結果 | [docs/measurements/](docs/measurements/) |
+| 使用ライブラリの安全性の確認 | [確認結果](docs/public-sources/20261221_mobileproxy-implementation_dependencies-and-adb.md) |
+| 類似プロジェクト 56 件の調査 | [まとめ](docs/public-sources/20261220_mobileproxy-survey_overview.md) |
 
 ## 開発
 
-| 場所 | 中身 |
+| ディレクトリ | 内容 |
 |---|---|
-| `server/` | mpxd。Rust。判断はすべてここで行う |
-| `agent/` | スマホ側。Kotlin。OS の通知の報告と、指示の実行と、中継だけを行う |
-| `scripts/` | 実測用のスクリプトと結果 |
-| `docs/` | 設計、実測、調査 |
+| `server/` | mpxd(Rust)。プロキシ、管理 API、IP 変更の制御 |
+| `agent/` | スマホ側で動くプログラム(Kotlin) |
+| `scripts/` | 測定用のスクリプトと結果 |
+| `docs/` | 設計書、ガイド、測定結果、調査資料 |
 
 ```sh
 cd server
-cargo test --locked                                              # スマホは要らない
+cargo test --locked                                              # スマホがなくても実行できる
 cargo clippy --locked --all-targets
 ```
 
-本物のスマホで通して確かめる(回線が何度も切れる):
+実機での E2E テスト(実行中、モバイル回線が何度も切れる):
 
 ```sh
-python -I scripts/mpxd-end-to-end.py <mpxd> <adb> agent/out/agent.jar <端末の番号> basic rotate crash
+python -I scripts/mpxd-end-to-end.py <mpxd> <adb> agent/out/agent.jar <シリアル番号> basic rotate crash
 ```
 
 ## 謝辞
 
-アプリを入れずに shell 権限で OS の機能を呼ぶ方法は、[scrcpy](https://github.com/Genymobile/scrcpy) から学んだ。
+アプリをインストールせずに Android の機能を呼び出す方法は、[scrcpy](https://github.com/Genymobile/scrcpy) を参考にした。
 
 ## コントリビュート
 
-不具合の報告や質問は Issue へ。認証情報、端末の番号、自分の IP アドレスは消してから貼ること。
+不具合の報告や質問は Issue へ。ログを貼るときは、認証情報、シリアル番号、IP アドレスを消すこと。
 
-変更を提案するときは、先に Issue で相談してほしい。入れるかどうかは、[AGENTS.md](AGENTS.md) の「リポジトリの責務」で判断する。
+Pull Request を送る前に、Issue で相談してほしい。対象範囲は [AGENTS.md](AGENTS.md) の「リポジトリの責務」を参照。
 
 ## ライセンス
 

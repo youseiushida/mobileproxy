@@ -154,7 +154,7 @@ impl<'de> Deserialize<'de> for Span {
         };
         match number.parse::<u32>() {
             Ok(n) if scale > 0 => Ok(Self(Duration::from_millis(u64::from(n) * scale))),
-            _ => Err(serde::de::Error::custom(format!("長さは 90s、500ms、2m の形で書く: {text:?}"))),
+            _ => Err(serde::de::Error::custom(format!("時間は 90s、500ms、2m のように書く: {text:?}"))),
         }
     }
 }
@@ -168,7 +168,7 @@ pub fn load(path: &Path) -> Result<(Config, Credentials), String> {
     for p in [&mut config.credentials, &mut config.state, &mut config.adb.agent].into_iter().chain(tls) {
         *p = base.join(&*p);
     }
-    // エラーに中身を出さない。toml のエラーをそのまま表示すると、誤った行が引用される
+    // エラーに設定の内容を出さない。toml のエラーをそのまま表示すると、誤った行が引用される
     let credentials: Credentials = toml::from_str(&read(&config.credentials)?)
         .map_err(|e| format!("{}: {}", config.credentials.display(), e.message()))?;
     config.check(&credentials)?;
@@ -199,14 +199,14 @@ impl Config {
         let mut used = HashSet::new();
         for line in &self.line {
             if !phones.contains(line.phone.as_str()) {
-                return Err(format!("line {:?}: phone {:?} が無い", line.id, line.phone));
+                return Err(format!("line {:?}: phone {:?} が [[phone]] にない", line.id, line.phone));
             }
             if !used.insert(&line.phone) {
-                return Err(format!("phone {:?}: 今は 1 台に 1 回線だけ", line.phone));
+                return Err(format!("phone {:?}: 1 台のスマホに設定できるのは 1 回線だけ", line.phone));
             }
             let families: HashSet<_> = line.families.iter().collect();
             if families.is_empty() || families.len() != line.families.len() {
-                return Err(format!("line {:?}: families は空でなく、重複も無いこと", line.id));
+                return Err(format!("line {:?}: families は 1 つ以上で、重複なしにする", line.id));
             }
             if line.max_connections == 0 {
                 return Err(format!("line {:?}: max_connections は 1 以上", line.id));
@@ -229,7 +229,7 @@ impl Config {
             return Err("api.events、api.max_connections、listener.max_connections は 1 以上".into());
         }
         if !self.api.bind.ip().is_loopback() && self.api.tls.is_none() {
-            return Err("api: ループバック以外で待ち受けるなら api.tls が要る".into());
+            return Err("api: ループバック以外で待ち受けるには api.tls が必要".into());
         }
         for (name, span) in [
             ("deadlines.idle", self.deadlines.idle),
@@ -239,7 +239,7 @@ impl Config {
             ("deadlines.accept_retry", self.deadlines.accept_retry),
         ] {
             if span.0.is_zero() {
-                return Err(format!("{name} は 0 にできない(休まず繰り返すことになる)"));
+                return Err(format!("{name} は 0 より大きくする"));
             }
         }
         let secrets = credentials.users.values().chain([&credentials.api_token]);
@@ -285,7 +285,7 @@ fn endpoint(observer: &Observer) -> Result<Endpoint, String> {
         let path = path.bytes().all(|b| b.is_ascii_graphic()).then(|| format!("/{path}"))?;
         Some(Endpoint { target: Target::new(host, port)?, path, format })
     };
-    parse().ok_or_else(|| format!("observer.url {url:?}: https://ホスト名/… の形で書く"))
+    parse().ok_or_else(|| format!("observer.url {url:?}: https://ホスト名/… のように書く"))
 }
 
 #[cfg(test)]
@@ -301,12 +301,12 @@ mod tests {
     }
 
     #[test]
-    fn 見本はそのまま読める() {
+    fn サンプルはそのまま読める() {
         check(EXAMPLE).unwrap();
     }
 
     #[test]
-    fn 欠けた項目と知らない項目を断る() {
+    fn 欠けた項目と知らない項目を拒否する() {
         for line in EXAMPLE.lines().filter(|l| l.contains(" = ") && !l.starts_with('#')) {
             assert!(check(&EXAMPLE.replacen(line, "", 1)).is_err(), "無くても通った: {line}");
         }
@@ -314,7 +314,7 @@ mod tests {
     }
 
     #[test]
-    fn 動かせない組み合わせを断る() {
+    fn 動かせない組み合わせを拒否する() {
         for (from, to) in [
             ("min_ready = 0", "min_ready = 1"),
             ("bind = \"127.0.0.1:8081\"", "bind = \"0.0.0.0:8081\""),
@@ -323,7 +323,7 @@ mod tests {
             ("recheck = \"60s\"", "recheck = \"60\""),
             ("url = \"https://", "url = \"http://"),
         ] {
-            assert!(EXAMPLE.contains(from), "見本に無い: {from}");
+            assert!(EXAMPLE.contains(from), "サンプルに無い: {from}");
             assert!(check(&EXAMPLE.replacen(from, to, 1)).is_err(), "通った: {to}");
         }
         let second = "\n[[line]]\nid = \"b\"\nphone = \"pixel8a\"\nfamilies = [\"ipv4\"]\nmax_connections = 1\n";

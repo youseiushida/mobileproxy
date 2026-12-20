@@ -1,4 +1,4 @@
-//! 利用者向けの窓口。どちらの形式でも、回線が使えなければ別の回線に替えずに断る。
+//! プロキシサーバー。どちらの形式でも、回線が使えなければ別の回線に替えずに拒否する。
 
 pub mod auth;
 mod http;
@@ -22,7 +22,7 @@ pub struct Proxy {
     pub idle: Duration,
 }
 
-/// 断った理由。
+/// 拒否した理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Denied {
     UnknownLine,

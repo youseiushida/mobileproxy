@@ -15,7 +15,7 @@ use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
 
-/// 外から見える今の状態。
+/// 外部に公開する現在の状態。
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct View {
     pub id: String,
@@ -70,7 +70,7 @@ pub struct LineSpec {
     pub policy: Policy,
 }
 
-/// 窓口側が持つ、回線への手がかり。
+/// プロキシ側が持つ、回線のハンドル。
 pub struct LineHandle {
     phone: Arc<dyn Phone>,
     families: Vec<Family>,
@@ -91,7 +91,7 @@ pub struct Lease {
 }
 
 impl Lease {
-    /// 回線が切れる、または張り直しのために閉じるときに戻る。
+    /// 回線が切れる、または再接続のために閉じるときに戻る。
     pub async fn revoked(&mut self) {
         let _ = self.generation.changed().await;
     }
@@ -162,7 +162,7 @@ struct Actor {
     recheck: Option<AbortHandle>,
 }
 
-/// 通知の待ち行列の長さ。あふれたら送る側が待つので、失われることは無い。
+/// 通知のキューの長さ。あふれたら送る側が待つので、失われることは無い。
 const QUEUE: usize = 64;
 
 pub fn spawn(spec: LineSpec, observer: Arc<dyn IpObserver>, log: Arc<EventLog>, store: Arc<Store>) -> LineHandle {

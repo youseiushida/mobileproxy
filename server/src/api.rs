@@ -1,4 +1,4 @@
-//! 管理 API。プロキシとは別の窓口。1 本の接続で受ける要求は 1 つ。
+//! 管理 API。プロキシとは別のポートで待ち受ける。1 本の接続で受けるリクエストは 1 つ。
 
 use crate::clock;
 use crate::events::{EventLog, Page};

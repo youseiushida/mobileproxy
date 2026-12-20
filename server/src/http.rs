@@ -10,7 +10,7 @@ pub struct Head {
     pub method: String,
     pub target: String,
     pub headers: Vec<(String, Vec<u8>)>,
-    /// 先頭部分の後ろに、すでに届いていた中身。
+    /// 先頭部分の後ろに、すでに届いていたボディ。
     pub rest: Vec<u8>,
 }
 
@@ -45,7 +45,7 @@ pub async fn read_head(io: &mut (impl AsyncRead + Unpin)) -> io::Result<Option<H
     }
 }
 
-/// 状態の番号と中身。
+/// ステータスコードとボディ。
 pub fn parse_response(bytes: &[u8]) -> Option<(u16, &[u8])> {
     let mut headers = [httparse::EMPTY_HEADER; HEADERS];
     let mut response = httparse::Response::new(&mut headers);

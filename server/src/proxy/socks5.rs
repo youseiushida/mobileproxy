@@ -43,7 +43,7 @@ async fn reply(client: &mut TcpStream, code: u8) -> io::Result<()> {
     client.write_all(&[5, code, 0, 1, 0, 0, 0, 0, 0, 0]).await
 }
 
-/// 断ったときは、返事を送ってから `None`。
+/// 拒否したときは、応答を送ってから `None`。
 async fn handshake(proxy: &Proxy, s: &mut TcpStream) -> io::Result<Option<(String, Target)>> {
     version(s, 5).await?;
     let methods = bytes(s).await?;
@@ -90,7 +90,7 @@ async fn version(s: &mut TcpStream, want: u8) -> io::Result<()> {
     if s.read_u8().await? == want { Ok(()) } else { Err(io::ErrorKind::InvalidData.into()) }
 }
 
-/// 長さ 1 バイトに続く中身。
+/// 長さ 1 バイトに続くデータ。
 async fn bytes(s: &mut TcpStream) -> io::Result<Vec<u8>> {
     let mut out = vec![0; s.read_u8().await? as usize];
     s.read_exact(&mut out).await?;

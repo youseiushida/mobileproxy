@@ -12,7 +12,7 @@
 | [regulad/GeoShim](https://github.com/regulad/GeoShim) `199c6f5` | iOS の `locationd` をフックする位置の偽装 | AGPL-3.0 |
 | [regulad/VPNHide](https://github.com/regulad/VPNHide) `291826c` | iOS アプリから VPN のインターフェースを隠す | AGPL-3.0 |
 
-Android のコードも、回線の張り直し・プロキシの中継も無い。
+Android のコードも、回線の再接続・プロキシの中継も無い。
 
 ### 設計の参考になる点
 

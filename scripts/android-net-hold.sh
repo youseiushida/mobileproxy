@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# APK なし(shell 権限)で、モバイル網の requestNetwork を保持できるか、固定して通信できるかを測る。
+# APK なし(shell 権限)で、モバイル回線の requestNetwork を保持できるか、固定して通信できるかを測る。
 # 使い方: scripts/android-net-hold.sh <adb のパス> <Android SDK のパス> <端末のシリアル>
-# 端末の mobile_data_always_on を一時的に 0 にし、終わったら元の値へ戻す。機内モードや回線の入切はしない。
+# 端末の mobile_data_always_on を一時的に 0 にし、終わったら元の値へ戻す。機内モードや回線のオン・オフはしない。
 # 端末にはプログラムを 1 つ置き、終わったら消す。シリアルと IP アドレスは記録しない。
 set -euo pipefail
 adb=${1:?adb のパス}; sdk=${2:?Android SDK のパス}; serial=${3:?端末のシリアル}
-hold=45; limit=45   # 網の解放の猶予は 30 秒(ConnectivityService の DEFAULT_LINGER_DELAY_MS)。それより長くする
+hold=45; limit=45   # ネットワークの解放の猶予は 30 秒(ConnectivityService の DEFAULT_LINGER_DELAY_MS)。それより長くする
 here=$(cd "$(dirname "$0")" && pwd); work=$(mktemp -d)
 out="$here/results/android-net-hold_$(date +%Y%m%dT%H%M%S).txt"
 remote=/data/local/tmp/mproxy-net-hold.jar
@@ -26,7 +26,7 @@ cleanup() {
 }
 trap cleanup EXIT
 dev push "$(win "$work/probe.jar")" "$remote" >/dev/null
-# USB が抜けても戻るように、先に端末側へ見張りを置く
+# USB が抜けても戻るように、先に端末側へ監視を置く
 dev shell "setsid sh -c 'sleep 300; settings put global mobile_data_always_on $original; rm -f $remote' mproxy-guard >/dev/null 2>&1 </dev/null &"
 {
   date -Iseconds

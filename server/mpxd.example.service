@@ -1,5 +1,5 @@
-# Linux で常に動かすための systemd の設定の見本。
-# User と 2 か所の /opt/mobileproxy を直し、/etc/systemd/system/mpxd.service に置いて、
+# systemd のユニットファイルのサンプル。
+# User と /opt/mobileproxy(2 か所)を環境に合わせて変更し、/etc/systemd/system/mpxd.service に置いて、
 #   sudo systemctl daemon-reload && sudo systemctl enable --now mpxd
 [Unit]
 Description=mobileproxy
@@ -7,14 +7,13 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
-# スマホの「USB デバッグを許可」はユーザーごとに覚えられる。--check で確かめたのと同じユーザーにする
+# USB デバッグの許可はユーザーごとに保存される。--check を実行したユーザーを指定する
 User=CHANGE-ME
 WorkingDirectory=/opt/mobileproxy/server
 ExecStart=/opt/mobileproxy/server/target/release/mpxd config.toml
-# スマホや adb を待つのは mpxd 自身が行う。ここは mpxd が落ちたときのためのもの
 Restart=always
 RestartSec=5
-# adb サーバーは止めない。一緒に止めると、IP を変えている途中のスマホに、終わったことが伝わらない
+# 停止時に adb サーバーを残す。同時に止めると、スマホの機内モードの解除が遅れることがある
 KillMode=process
 
 [Install]

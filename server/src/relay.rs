@@ -1,5 +1,5 @@
-//! スマホ側との中継。1 接続につき 1 本のストリームを、長さ付きの枠で包む。
-//! 要求と応答の形は `agent/src/Relay.kt` の説明と同じ。
+//! スマホ側との中継。1 接続につき 1 本のストリームを、長さ付きのフレームで包む。
+//! リクエストと応答の形は `agent/src/Relay.kt` の説明と同じ。
 
 use crate::clock;
 use std::io;
@@ -197,7 +197,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn 送り終わりが無いまま切れたら異常とする() {
+    async fn 終端が無いまま切れたら異常とする() {
         let (tunnel, mut far) = pair().await;
         let (_user, mut client) = tokio::io::duplex(1024);
         far.write_all(b"\0\x04po").await.unwrap();

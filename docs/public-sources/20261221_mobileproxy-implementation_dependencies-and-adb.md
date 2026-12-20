@@ -1,4 +1,4 @@
-# 使うライブラリと道具の安全確認、実装で分かった adb の仕様
+# 使うライブラリとツールの安全確認、実装で分かった adb の仕様
 
 確認日: 2026-12-20〜21。
 
@@ -14,11 +14,11 @@
 | 対象 | 確かめ方 | 結果 |
 |---|---|---|
 | `server/Cargo.lock` の全ライブラリと、Kotlin の標準ライブラリ・コンパイラ 2.5.0 | [OSV](https://osv.dev/) に版の番号で照会(60 件) | 既知の脆弱性は該当なし |
-| ビルド時に動くコード(`build.rs`): httparse 1.10.1、proc-macro2 1.0.107、quote 1.0.47、ring 0.17.14、rustls 0.23.49、serde・serde_core 1.0.230、serde_json 1.0.157、zmij 1.0.23 | ソースを読んだ | rustc の版の確認と、出力用フォルダへの生成だけ。ring は C とアセンブリのコンパイル。外部との通信は無い |
+| ビルド時に動くコード(`build.rs`): httparse 1.10.1、proc-macro2 1.0.107、quote 1.0.47、ring 0.17.14、rustls 0.23.49、serde・serde_core 1.0.230、serde_json 1.0.157、zmij 1.0.23 | ソースを読んだ | rustc のバージョンの確認と、出力用フォルダへの生成だけ。ring は C とアセンブリのコンパイル。外部との通信は無い |
 | コンパイル中に動くマクロ: serde_derive 1.0.230、tokio-macros 2.7.2 | ソースを読んだ | 通信もファイルの書き込みも無い |
 | Kotlin 2.5.0 の配布物 | [公式の配布ページ](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0)の値と照合 | sha256 `eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27` で一致 |
 
-版は `Cargo.lock` で固定し、`--locked` でビルドする。mpxd 自身は `unsafe` を禁じている(`server/Cargo.toml`)。
+バージョンは `Cargo.lock` で固定し、`--locked` でビルドする。mpxd 自身は `unsafe` を禁じている(`server/Cargo.toml`)。
 
 言えないこと: 全ライブラリの全行を読んだわけではない。未公表の脆弱性は分からない。
 

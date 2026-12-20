@@ -9,10 +9,10 @@
 
 ## 結論
 
-1. **そのまま使える完成品は見つからなかった。** 「Rust の制御 + 複数の Android + 漏れない固定 + 復帰まで確かめる張り直し」を全部備えたものは無い。
+1. **そのまま使える完成品は見つからなかった。** 「Rust の制御 + 複数の Android + 漏れない固定 + 復帰まで確かめる再接続」を全部備えたものは無い。
 2. **部品ごとの手本はある。** 下の「部品ごとの手本」を参照。
 3. **何秒切れば IP が変わるかは、公開情報からは決められない。** 実装の値は 0.5〜60 秒とばらばら。切る長さを変えて測った記録は 1 件しか見つからず、端末も回線も違う。
-4. **自宅回線への漏れは、多くの実装にある。** 固定する命令を呼んでいても、失敗したときの扱いで漏れる。
+4. **自宅回線への漏れは、多くの実装にある。** 固定するコマンドを呼んでいても、失敗したときの扱いで漏れる。
 5. **導入してはいけないものがある。** 下の「使ってはいけないもの」を参照。
 
 ## 部品ごとの手本
@@ -20,15 +20,15 @@
 | 部品 | 手本 | 何がよいか | 詳細 |
 |---|---|---|---|
 | APK なしで端末側を動かす | scrcpy | `/data/local/tmp` に置いて `app_process` で起動 | G |
-| 同上(プロキシでの例) | Proxy-4GMobile | adb で Go の実行ファイルを送る。網の固定と認証は無いので、形だけ参考 | A |
+| 同上(プロキシでの例) | Proxy-4GMobile | adb で Go の実行ファイルを送る。ネットワークの固定と認証は無いので、形だけ参考 | A |
 | 後始末 | scrcpy `CleanUp.java:187-222` | 別プロセスが標準入力の終わりを待ち、設定を戻す | G |
 | 端末の抜き差しの検出 | gnirehtet | `host:track-devices` で通知を受ける。PC 側から adb で制御する 12 件(A)は、どれも使っていない | G |
 | つながったことの確認 | scrcpy `app/src/server.c:493-510` | adb 越しの接続は成功を信用せず、1 バイト読む | G |
-| 網の変化の見分け | 5G-Proxy-Pro | 変化を 4 通りに分ける。失敗の記録が最も多い | B |
-| 使ってよい網かの判定 | cellular-proxy-bridge `NetworkMonitor.java:108-133` | 能力とブロック状態が揃うまで使わない | D |
+| ネットワークの変化の見分け | 5G-Proxy-Pro | 変化を 4 通りに分ける。失敗の記録が最も多い | B |
+| 使ってよいネットワークかの判定 | cellular-proxy-bridge `NetworkMonitor.java:108-133` | 能力とブロック状態が揃うまで使わない | D |
 | 状態の管理 | MariusTu/MobileProxy | イベント → スレッド 1 本 → `reconcile()` | D |
 | 軽い中継 | proxcell | スレッド 1 本の Selector。上限を実測で決めている | B |
-| 張り直しと復帰 | ProxyHub `agent.py:241-246`、`hub.py:200-222` | 起動時に機内モードを戻す。番号で二重実行を防ぐ | E |
+| 再接続と復帰 | ProxyHub `agent.py:241-246`、`hub.py:200-222` | 起動時に機内モードを戻す。番号で二重実行を防ぐ | E |
 | 切断と復帰の待ち方 | Proxari `IpRotationCoordinator.kt:265-277` | 期限つきのイベントで待つ。ただし時間切れのとき、回線を戻す処理を飛ばす欠陥がある | C |
 | 出口の故障の判定 | hxmy-proxy `EgressHealth.kt:28-50` | 失敗の回数ではなく、失敗した宛先の種類の数で見る | E |
 | 複数台の入れ替え | phone-ip-rotator、mobile-proxy-daemon | 準備済みへ先に移る。1 台ずつ、他に生きた回線があるときだけ外す | A・F |
@@ -49,25 +49,25 @@
 | 漏れ方 | 例 |
 |---|---|
 | 初めから固定していない | Proxy-4GMobile、hect0x7、proxidize、socks-tether、minjaedevs |
-| 固定の失敗を握りつぶす、または普通の経路へ逃がす | tetherless `CellularNetwork.kt:50-58`、stepanic `HttpProxyHandler.kt:85-103`、AndroProxy `gateway.py:329-331` |
+| 固定の失敗を握りつぶす、または普通の経路へフォールバックする | tetherless `CellularNetwork.kt:50-58`、stepanic `HttpProxyHandler.kt:85-103`、AndroProxy `gateway.py:329-331` |
 | 名前解決だけ自宅の DNS へ出る | opa-lte2proxy `src/socks5.rs:216`、modemproxy `proxy/generator.py:86-90` |
 | 回線ごとの経路表に「届かない」の行が無い | モデムを束ねる実装(F)すべて |
 
-Android で固定できないとき断る例は、SocksBypass、cellular-proxy-bridge、CellSocks、LTE_Proxy、MariusTu。SocksBypass には、漏れないことを確かめるテストもある。
+Android で固定できないとき拒否する例は、SocksBypass、cellular-proxy-bridge、CellSocks、LTE_Proxy、MariusTu。SocksBypass には、漏れないことを確かめるテストもある。
 
-### 張り直しでよくある失敗
+### 再接続でよくある失敗
 
 - **回線を切ったまま残る。** Proxy-4GMobile、phone-ip-rotator、Proxari、CellularProxy で、途中の失敗や時間切れのときに起こりうる(コードの読み)。
 - **失敗や同じ IP を「成功」と返す。** opa-lte2proxy、Proxy-4GMobile。
 - **通信断を「IP が変わった」と数える。** rotating-proxy-5g `rotate_proxy.sh:45-49`。
-- **網が消えたのに通知が来ない端末がある。** Huawei の EMUI は、知らせずに利用権を取り上げる(phone-proxy-app `CellularBinder.kt:121-133`)。5G-Proxy-Pro も同じ種類の問題に、60 秒ごとの再要求で対処している。
+- **ネットワークが消えたのに通知が来ない端末がある。** Huawei の EMUI は、知らせずに利用権を取り上げる(phone-proxy-app `CellularBinder.kt:121-133`)。5G-Proxy-Pro も同じ種類の問題に、60 秒ごとの再要求で対処している。
 - **古い接続の閉じ方で、新しい回線が遅くなる。** 5G-Proxy-Pro の記録では、普通に閉じると残骸の再送で帯域が埋まった。全部を強制切断すると、今度は末尾が欠けた。今は正常終了と異常終了で閉じ方を分けている。
 
 ### SIM・eSIM の選択と切り替え
 
 | 実装 | できること | できないこと |
 |---|---|---|
-| CellSocks-Gateway(Android) | 有効な SIM の一覧から 1 つ選び、その SIM の網を要求する(`CellularNetworkManager.kt:76-91`、`GatewayScreen.kt:1070-1160`)。Android 11 以上 | 動作中の変更。無効な eSIM を有効にすること |
+| CellSocks-Gateway(Android) | 有効な SIM の一覧から 1 つ選び、その SIM のネットワークを要求する(`CellularNetworkManager.kt:76-91`、`GatewayScreen.kt:1070-1160`)。Android 11 以上 | 動作中の変更。無効な eSIM を有効にすること |
 | NetBridgePro(Android) | 有効な SIM の一覧を読む(`PhoneNet.kt:50-76`) | 出口の SIM の指定 |
 | openvohive(モデム) | 登録済みの eSIM を切り替え、その後の復帰まで面倒を見る(`internal/esim/manager.go:2092-2240`) | Android |
 | ProxyFarm(モデム) | `lpac` で eSIM の一覧・有効化・無効化・書き込み(`backend/internal/esim/lpac.go:143-200`) | Android |
@@ -80,17 +80,17 @@ Android で固定できないとき断る例は、SocksBypass、cellular-proxy-b
 | 実装 | できること | 制約 |
 |---|---|---|
 | SocksBypass | SOCKS5。USB は go-ios の `ios forward` | モバイル回線に固定しない。背面で動かすため無音の音声を流し続ける。IP を変える機能は無い(`README.md:6-9`、`:128`、`:223-243`) |
-| stepanic | HTTP。IP の張り直しもある | 機内モードは利用者が作るショートカット経由。アプリを前面に出し、画面をつけたままにする必要がある。固定に失敗すると自宅回線へ出うる(`README.md:205-224`) |
+| stepanic | HTTP。IP の再接続もある | 機内モードは利用者が作るショートカット経由。アプリを前面に出し、画面をつけたままにする必要がある。固定に失敗すると自宅回線へ出うる(`README.md:205-224`) |
 
 ### ほとんど、またはまったく見つからなかったもの
 
-- 張り直しの前に、使用中の接続が終わるのを待つ作り。見つかったのは CellularProxy だけ(最大 15 秒、コードに固定)。端末 1 台の中の話で、複数台の入れ替えとは結びついていない。
+- 再接続の前に、使用中の接続が終わるのを待つ作り。見つかったのは CellularProxy だけ(最大 15 秒、コードに固定)。端末 1 台の中の話で、複数台の入れ替えとは結びついていない。
 - 「最低何台は残す」を設定で決められる作り。モデムの 9 件では無いと確認した。他の組の記録にも出てこない。
-- shell 権限のプロセスが、APK なしでモバイル網を要求して持ち続ける作り。**自作の前提になりうるのに、前例が無い。**
+- shell 権限のプロセスが、APK なしでモバイル回線を要求して持ち続ける作り。**自作の前提になりうるのに、前例が無い。**
 
 ### 待ち時間をゼロにできるか
 
-- 網の喪失と復帰、端末の抜き差しは、通知で受け取れる。
+- ネットワークの喪失と復帰、端末の抜き差しは、通知で受け取れる。
 - 通信会社の出口だけが変わった場合は、端末に通知が来ない。外へ聞いて確かめるしかない。
 - 通知が来ない端末の記録があるため、通知だけに頼る作りには危険がある。よくできた実装は、保険の確認も残している。
 - 「何秒切るか」は回線しだい。設定値として外から入れる対象になる。
@@ -126,13 +126,13 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 |---|---|---|
 | my4playstation/mobile-proxy-farm | ◎ | USB テザリングで複数台。A の中で唯一、漏れをコードで防ぐ |
 | dznpev/Proxy-4GMobile | ◎ | 端末側の形が構想に最も近い。1 台専用で、固定と認証が無い |
-| ujanchakraborty/phone-ip-rotator | ○ | データの入切から始め、だめなら機内モード |
+| ujanchakraborty/phone-ip-rotator | ○ | データのオン・オフから始め、だめなら機内モード |
 | naufalmng/opa-lte2proxy | ○ | Rust。1 台用。名前解決が漏れる |
-| Nuulz/android-ip-rotator-adb | ○ | 機内モードの命令ごとの成否の記録 |
+| Nuulz/android-ip-rotator-adb | ○ | 機内モードのコマンドごとの成否の記録 |
 | patriciojlg/tinyproxy-manager | △ | プロキシ越しの健康確認だけ参考 |
 | vanishedboi-netizen/AndroidAirplaneToggle_withIPRenewCheker | △ | 端末上のボタン |
 | androchini44-design/android-adb-lte-proxy | △ | 避ける例。測る経路を間違えている |
-| erladitia14/AndroProxy | △ | 避ける例。固定に失敗すると自宅回線へ逃がす |
+| erladitia14/AndroProxy | △ | 避ける例。固定に失敗すると自宅回線へフォールバックする |
 | prescience-data/4g-rotator | △ | 合図が外部のクラウドを通る |
 | noQuli/hotspot-ip-rotation | △ | 手順書だけ |
 | wiz64/android-rotating-proxy-auto | △ | 合図用の小さなサーバーだけ |
@@ -146,7 +146,7 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 | spencerharmon/socks-tether | △ | 固定が無い |
 | heiher/socks5 | × | 署名鍵が公開されている。C の本体は別リポジトリで未読 |
 
-### C. 端末の中で張り直しを管理(2 件)→ [詳細](20261220_mobileproxy-survey_c-on-device-rotation.md)
+### C. 端末の中で再接続を管理(2 件)→ [詳細](20261220_mobileproxy-survey_c-on-device-rotation.md)
 
 | リポジトリ | 評価 | 一言 |
 |---|---|---|
@@ -157,7 +157,7 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 
 | リポジトリ | 評価 | 一言 |
 |---|---|---|
-| wulliwui/cellular-proxy-bridge | ◎ | 網の判定が最も丁寧 |
+| wulliwui/cellular-proxy-bridge | ◎ | ネットワークの判定が最も丁寧 |
 | MariusTu/MobileProxy | ◎ | 小さく、状態の管理が整っている |
 | stepanic/mobile-phone-proxy | ○ | IP が変わる時間の実測がある。固定の失敗で漏れる |
 | Nanako0129/SocksBypass | ○ | 漏れないことのテストがある |
@@ -172,7 +172,7 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 
 | リポジトリ | 評価 | 一言 |
 |---|---|---|
-| YannKdev/ProxyHub | ◎ | 張り直しと復帰が最も丁寧。root が必要で固定は無い |
+| YannKdev/ProxyHub | ◎ | 再接続と復帰が最も丁寧。root が必要で固定は無い |
 | wresource/hxmy-proxy | ○ | 故障の判定が実測にもとづく。AGPL |
 | neboyang/phone-proxy-app | ○ | 入口 1 つで端末を選ぶ形。流用は不可 |
 | forproxyband/android-proxy-app | ○ | 失敗の記録は豊富。導入はしない |
@@ -190,12 +190,12 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 | リポジトリ | 評価 | 一言 |
 |---|---|---|
 | openvohive/openvohive | ◎ | イベントで進む作りの手本。プロキシ機能は無い。非商用限定 |
-| tohfaakib/mobile-proxy-daemon | ◎ | 1 台ずつ張り直す列 |
+| tohfaakib/mobile-proxy-daemon | ◎ | 1 台ずつ再接続するキュー |
 | fabianodebei/modemproxy | ○ | 点数で再起動を抑える。DNS の失敗の記録 |
-| d4n5h/ProxyFarm | ○ | 差し込み位置の固定。ほぼ全台を同時に張り直す |
-| vitovt/Raspberry3Proxy | ○ | 差し込み位置とインターフェイスでの縛り |
+| d4n5h/ProxyFarm | ○ | 差し込み位置の固定。ほぼ全台を同時に再接続する |
+| vitovt/Raspberry3Proxy | ○ | 差し込み位置とインターフェイスでのバインド |
 | androchini44-design/huawei-hilink-lte-proxy | △ | Huawei の API の例 |
-| IsNaRm/4GModem-MobileProxy-Configurator | △ | 網の種類を往復させる方法 |
+| IsNaRm/4GModem-MobileProxy-Configurator | △ | ネットワークの種類を往復させる方法 |
 | evairo176/rotating-proxy-5g | △ | 通信断を成功と数える |
 | paulcjh/rpi-lte-proxy | △ | 134 行だけ |
 
@@ -217,10 +217,10 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 
 公開情報では答えが出なかったもの。上ほど、自作の形を大きく左右する。
 
-1. ~~Pixel 8 で、shell 権限のプロセスがモバイル網を要求し、持ち続けられるか。~~ Pixel 8a で確認済み(`docs/measurements/20261220_mobileproxy-design_pixel8a-net-hold.md`)。
+1. ~~Pixel 8 で、shell 権限のプロセスがモバイル回線を要求し、持ち続けられるか。~~ Pixel 8a で確認済み(`docs/measurements/20261220_mobileproxy-design_pixel8a-net-hold.md`)。
 2. 機内モードの間も、USB の adb がつながったままか。A の実装はこれを前提にしているが、根拠は書いていない。
 3. **回線ごとに**、何秒切れば IP が変わるか。0 秒から 90 秒程度まで測る。
-4. データの入切だけで IP が変わるか。機内モードが要るか。
+4. データのオン・オフだけで IP が変わるか。機内モードが要るか。
 5. IP が変わらなかったとき、端末の私設 IP も同じままか。
 6. IP だけが変わったとき、Pixel 8 にはどの通知が来るか。
 7. shell 権限のプロセスから、登録済みの eSIM を切り替えられるか。切り替えに何秒かかるか。

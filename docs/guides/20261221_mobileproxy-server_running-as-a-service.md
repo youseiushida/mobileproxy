@@ -1,29 +1,31 @@
-# mpxd の常駐のさせ方
+# mpxd をサービスとして動かす
 
-先に `mpxd --check config.toml` がすべて `OK` になることを確かめる。
+PC の起動時に mpxd を自動で起動し、異常終了したときは再起動する設定の手順。
 
-共通の注意:
+## 始める前に
 
-- スマホの「USB デバッグを許可」は、PC のユーザーごとに覚えられる。`--check` で確かめたのと同じユーザーで動かす。
-- PC がスリープしないようにしておく。
-- スマホや adb を待つのは mpxd 自身が行う。ここでの設定は、PC の起動時に始めることと、mpxd が落ちたときに起動し直すことのため。
-- 強制終了してもよい。IP を変えている途中でも、スマホは自分で元の設定に戻る。
+- `mpxd --check config.toml` の結果がすべて `OK` になることを確認する。
+- `--check` を実行したのと同じ OS ユーザーで動かす。USB デバッグの許可は、PC のユーザーごとに保存されるため。
+- PC がスリープしないように設定する。
+
+mpxd は、起動した時点でスマホが接続されていなくてもよい。接続されると自動で使えるようになる。
 
 ## Linux(systemd)
 
-[`server/mpxd.example.service`](../../server/mpxd.example.service) の `User` と場所を直し、`/etc/systemd/system/mpxd.service` に置く。
+[`server/mpxd.example.service`](../../server/mpxd.example.service) の `User` とパスを環境に合わせて変更し、`/etc/systemd/system/mpxd.service` に保存する。
 
 ```sh
 sudo systemctl daemon-reload
 sudo systemctl enable --now mpxd
-journalctl -u mpxd -f            # 記録を見る
+journalctl -u mpxd -f            # ログを見る
 ```
 
-書式は `systemd-analyze verify` で確かめた。実際の常時運転は、まだ試していない。
+> [!NOTE]
+> 構文は `systemd-analyze verify` で確認済み。長時間の運用は未確認。
 
 ## Windows(タスク スケジューラ)
 
-管理者の PowerShell で、`server` フォルダから実行する。落ちていれば、1 分以内に起動し直す。
+管理者の PowerShell で、`server` フォルダから実行する。mpxd が異常終了すると、1 分以内に再起動する。
 
 ```powershell
 $dir = (Get-Location).Path
@@ -34,8 +36,8 @@ Register-ScheduledTask -TaskName mpxd `
   -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U)
 ```
 
-- 実行時間の制限を外しているのは、既定では 3 日で止められるため。
-- mpxd の記録は画面に出ない。状態は管理 API で見る。
-- 外すときは `Unregister-ScheduledTask -TaskName mpxd`。
+- この方法ではログが画面に表示されない。状態は管理 API で確認する。
+- 登録を解除するには `Unregister-ScheduledTask -TaskName mpxd` を実行する。
 
-コマンドが正しく組み立てられることは確かめた。実際の登録は、まだ試していない。
+> [!NOTE]
+> コマンドの構文は確認済み。タスクの登録と長時間の運用は未確認。

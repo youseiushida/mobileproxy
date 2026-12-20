@@ -1,4 +1,4 @@
-//! `--check`。動かす前に足りないものを調べ、直し方を示す。スマホの設定は変えない。
+//! `--check`。動かす前に足りないものを調べ、対処方法を示す。スマホの設定は変えない。
 
 use crate::clock;
 use crate::config::Config;
@@ -6,7 +6,7 @@ use crate::phone::adb::{Adb, Devices};
 use std::io;
 
 const INSTALL_ADB: &str = if cfg!(windows) {
-    "winget install Google.PlatformTools を実行し、端末を開き直す"
+    "winget install Google.PlatformTools を実行し、ターミナルを開き直す"
 } else if cfg!(target_os = "macos") {
     "brew install android-platform-tools を実行する"
 } else {
@@ -35,22 +35,22 @@ impl Report {
 /// すべてそろっていれば true。
 pub async fn run(config: &Config) -> bool {
     let mut report = Report { ok: true };
-    report.line("設定", Ok("読めた".into()));
+    report.line("設定", Ok("問題なし".into()));
     report.line("agent", match std::fs::metadata(&config.adb.agent) {
         Ok(_) => Ok(config.adb.agent.display().to_string()),
-        Err(e) => Err((format!("{}: {e}", config.adb.agent.display()), "agent/build.sh で作る".into())),
+        Err(e) => Err((format!("{}: {e}", config.adb.agent.display()), "agent/build.sh でビルドする".into())),
     });
 
     let adb = Adb { port: config.adb.port, program: config.adb.program.clone() };
     let devices = match devices(&adb, config).await {
         Ok(devices) => devices,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            let fix = format!("{INSTALL_ADB}。入れてあるなら、adb.program に場所を書く");
+            let fix = format!("{INSTALL_ADB}。インストール済みなら、adb.program にパスを書く");
             report.line("adb", Err((format!("{} が見つからない", adb.program.display()), fix)));
             return false;
         }
         Err(e) => {
-            report.line("adb", Err((e.to_string(), format!("{} -P {} start-server を手で動かし、出る内容を見る", adb.program.display(), adb.port))));
+            report.line("adb", Err((e.to_string(), format!("{} -P {} start-server を実行し、エラーの内容を確認する", adb.program.display(), adb.port))));
             return false;
         }
     };
@@ -71,7 +71,7 @@ pub async fn run(config: &Config) -> bool {
             "device" => property(&adb, serial, "ro.product.model").await.unwrap_or_default(),
             state => advice(state).0,
         };
-        println!("--  設定に無い端末: {serial}  {what}\n      → 使うなら、[[phone]] の serial にこの番号を書く");
+        println!("--  未登録の端末: {serial}  {what}\n      → 使う場合は、[[phone]] の serial にこのシリアル番号を書く");
     }
     report.ok
 }
@@ -105,23 +105,23 @@ async fn property(adb: &Adb, serial: &str, name: &str) -> io::Result<String> {
 async fn version(adb: &Adb, serial: &str) -> Result<String, (String, String)> {
     let read = async { io::Result::Ok((property(adb, serial, "ro.product.model").await?, property(adb, serial, "ro.build.version.sdk").await?)) };
     match read.await {
-        Ok((model, sdk)) if sdk.parse().is_ok_and(|n: u32| n >= MIN_SDK) => Ok(format!("{model}、使える")),
+        Ok((model, sdk)) if sdk.parse().is_ok_and(|n: u32| n >= MIN_SDK) => Ok(format!("{model}、使用可能")),
         Ok((model, sdk)) => Err((format!("{model}、Android の API {sdk}"), format!("Android 12(API {MIN_SDK})以上のスマホを使う"))),
-        Err(e) => Err((e.to_string(), "挿し直す".into())),
+        Err(e) => Err((e.to_string(), "USB ケーブルを挿し直す".into())),
     }
 }
 
-/// adb の言う状態の意味と、直し方。
+/// adb の言う状態の意味と、対処方法。
 fn advice(state: &str) -> (String, String) {
     let (meaning, fix) = match state {
-        "absent" => ("見つからない", "USB でつなぎ、スマホの開発者向けオプションで「USB デバッグ」をオンにする。つないであるなら、serial が adb devices の番号と同じか見る"),
-        "unauthorized" | "authorizing" => ("許可されていない", "スマホの画面で「USB デバッグを許可」を押す(「このパソコンからの USB デバッグを常に許可」にも印を付ける)"),
-        "offline" | "connecting" | "detached" => ("応答が無い", "挿し直す。直らなければ、スマホを再起動する"),
+        "absent" => ("見つからない", "USB で接続し、スマホの開発者向けオプションで「USB デバッグ」をオンにする。接続済みなら、serial が adb devices の表示と同じか確認する"),
+        "unauthorized" | "authorizing" => ("許可されていない", "スマホの画面で「USB デバッグを許可」を押す(「このパソコンからの USB デバッグを常に許可」にもチェックを入れる)"),
+        "offline" | "connecting" | "detached" => ("応答がない", "USB ケーブルを挿し直す。直らなければ、スマホを再起動する"),
         s if s.starts_with("no permissions") => (
-            "USB を使う権限が無い",
-            "sudo usermod -aG plugdev $USER を実行し、ログインし直して adb kill-server。直らなければ android-sdk-platform-tools-common を入れて挿し直す",
+            "USB を使う権限がない",
+            "sudo usermod -aG plugdev $USER を実行し、ログインし直して adb kill-server。直らなければ android-sdk-platform-tools-common をインストールし、USB ケーブルを挿し直す",
         ),
-        _ => ("通常の起動ではない", "スマホを普通に起動し直す"),
+        _ => ("通常モードで起動していない", "スマホを通常モードで起動し直す"),
     };
     (format!("{meaning}({state})"), fix.into())
 }
@@ -131,9 +131,9 @@ mod tests {
     use super::advice;
 
     #[test]
-    fn 状態ごとに直し方を示す() {
+    fn 状態ごとに対処方法を示す() {
         for (state, want) in [
-            ("absent", "USB でつなぎ"),
+            ("absent", "USB で接続し"),
             ("unauthorized", "許可"),
             ("offline", "挿し直す"),
             ("no permissions (user in plugdev group; are your udev rules wrong?)", "plugdev"),

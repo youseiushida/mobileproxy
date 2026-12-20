@@ -28,8 +28,8 @@ import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
 /**
- * shell 権限(APK なし)で requestNetwork を保持できるか、bindSocket でモバイル網から出られるかを測る。
- * 引数: <mobile_data_always_on の元の値> <保持する秒数> <網の変化を待つ上限の秒数>
+ * shell 権限(APK なし)で requestNetwork を保持できるか、bindSocket でモバイル回線から出られるかを測る。
+ * 引数: <mobile_data_always_on の元の値> <保持する秒数> <ネットワークの変化を待つ上限の秒数>
  * IP アドレスは出力せず、同じものに同じ番号(ip#N)を付ける。
  */
 public final class NetHoldProbe {
@@ -108,7 +108,7 @@ public final class NetHoldProbe {
         log("mobile_data_always_on=" + value + " rc=" + rc);
     }
 
-    /** net が null なら端末の既定の経路。それ以外は固定し、失敗しても逃がさない。 */
+    /** net が null なら端末の既定の経路。それ以外は固定し、失敗してもフォールバックしない。 */
     static void egress(String name, Network net, boolean v4) {
         long t = SystemClock.elapsedRealtime();
         String head = "egress " + name + " v" + (v4 ? 4 : 6);
@@ -176,14 +176,14 @@ public final class NetHoldProbe {
             log("A up=" + (watch.up.poll(5, TimeUnit.SECONDS) != null));
             settings("0");
             boolean lostBefore = watch.down.poll(limit, TimeUnit.SECONDS) != null;
-            log("RESULT A 要求が無いと網が消える=" + lostBefore);
+            log("RESULT A 要求が無いとネットワークが消える=" + lostBefore);
 
             log("== B: requestNetwork を保持");
             Watch req = new Watch("request");
             long t = SystemClock.elapsedRealtime();
             cm.requestNetwork(cellular, req, h);
             Network net = req.up.poll(limit, TimeUnit.SECONDS);
-            log("RESULT B 網を得た=" + (net != null) + " took=" + (SystemClock.elapsedRealtime() - t) + "ms");
+            log("RESULT B ネットワークを得た=" + (net != null) + " took=" + (SystemClock.elapsedRealtime() - t) + "ms");
             if (net != null) {
                 both("bound", net);
                 both("default", null);
@@ -196,7 +196,7 @@ public final class NetHoldProbe {
             watch.down.clear();
             cm.unregisterNetworkCallback(req);
             boolean lostAfter = watch.down.poll(limit, TimeUnit.SECONDS) != null;
-            log("RESULT C やめると網が消える=" + lostAfter);
+            log("RESULT C やめるとネットワークが消える=" + lostAfter);
             if (net != null) {
                 both("bound-after-lost", net);
                 both("default", null);

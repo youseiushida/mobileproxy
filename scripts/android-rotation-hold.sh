@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 機内モード(airplane)かモバイルデータ(data)を何秒切れば IP が変わるかを測る。idle は切らずに待つだけの対照。その間も adb が切れないかも分かる(切れたら出力が途中で終わる)。
 # 使い方: scripts/android-rotation-hold.sh <adb のパス> <Android SDK のパス> <端末のシリアル> <airplane|data|idle> <切っておく秒数>...
-# モバイル回線(airplane では Wi-Fi も)が繰り返し切れる。途中で adb が切れても、端末側の見張りが元に戻す。
+# モバイル回線(airplane では Wi-Fi も)が繰り返し切れる。途中で adb が切れても、端末側の監視が元に戻す。
 # シリアルと IP アドレスは記録しない。
 set -euo pipefail
 adb=${1:?adb のパス}; sdk=${2:?Android SDK のパス}; serial=${3:?端末のシリアル}; method=${4:?airplane か data か idle}; shift 4
@@ -30,7 +30,7 @@ cleanup() {
 }
 trap cleanup EXIT
 dev push "$(win "$work/probe.jar")" "$remote" >/dev/null 2>&1
-# 切る前に見張りを置く
+# 切る前に監視を置く
 dev shell "setsid sh -c 'sleep $total; $restore; rm -f $remote' mproxy-guard >/dev/null 2>&1 </dev/null &"
 {
   date -Iseconds

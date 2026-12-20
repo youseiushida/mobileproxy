@@ -1,58 +1,59 @@
-# mpxd の設定の見本。すべての項目が必須で、コードは既定値を持たない。
-# 相対パスは、このファイルの場所から見たもの。長さは 500ms、90s、2m の形で書く。
+# mpxd の設定ファイルのサンプル。省略できる項目はない。
+# 相対パスの基準は、このファイルのあるフォルダ。時間は 500ms、90s、2m のように書く。
 
-credentials = "credentials.toml"    # 認証情報。credentials.example.toml を写して作る
-state = "state.json"                # 学習した結果などを残すファイル。自動で作られる
+credentials = "credentials.toml"    # 認証情報。credentials.example.toml をコピーして作る
+state = "state.json"                # 学習結果などの保存先。自動で作られる
 
 [adb]
-program = "adb"                     # adb サーバーが動いていないときの起動にだけ使う
+program = "adb"                     # adb コマンドの場所。PATH にあれば "adb" でよい
 port = 5037                         # adb サーバーのポート
 agent = "../agent/out/agent.jar"    # agent/build.sh で作る
-retry = "2s"                        # スマホ側が落ちたときに、起動し直すまでの間隔
+retry = "2s"                        # adb やスマホ側のプログラムを再起動するまでの間隔
 
-# 管理 API。ループバック以外で待ち受けるときは、次の 3 行を足す。
+# 管理 API。ほかの PC から使う場合は、bind を変えて次の 3 行を追加する(TLS が必須)。
 #   [api.tls]
 #   certificate = "cert.pem"
 #   key = "key.pem"
 [api]
 bind = "127.0.0.1:8081"
-max_connections = 64                # 出来事を受け取り続ける接続も数に入る
-events = 1000                       # 残しておく出来事の件数
+max_connections = 64                # 同時接続数の上限。イベントのリアルタイム受信も含む
+events = 1000                       # 保持するイベントの件数
 
 [pool]
-min_ready = 0                       # IP を変える間も残す回線の数
+min_ready = 0                       # IP の変更中も使える状態で残す回線の数
 
-# 「まだ来ない」のか「もう来ない」のかを、ここで区切る。正常なときの速さには影響しない。
+# タイムアウト。長くしても、正常時の速度には影響しない。
 [deadlines]
-agent_start = "15s"
-accept_retry = "1s"                 # 新しい接続を受け付けられなかったときに、やり直すまでの間隔
-handshake = "10s"                   # 利用者が最初の要求を送り終えるまで
-connect = "20s"                     # 宛先につながるまで
-idle = "5m"                         # やり取りの無い接続を閉じるまで(最長でこの 2 倍)
-drain = "0s"                        # IP を変える前に、使用中の接続が終わるのを待つ長さ
-cut = "15s"                         # 切れたという通知が来るまで
+agent_start = "15s"                 # スマホ側のプログラムの起動
+accept_retry = "1s"                 # 接続の受け付けに失敗したときの再試行の間隔
+handshake = "10s"                   # クライアントが接続してから、リクエストを送り終えるまで
+connect = "20s"                     # 接続先につながるまで
+idle = "5m"                         # 通信のない接続を閉じるまで(最長でこの 2 倍)
+drain = "0s"                        # IP を変える前に、使用中の接続の終了を待つ時間(0s = すぐに切断)
+cut = "15s"                         # 回線が切れるまで
 restore = "60s"                     # 回線が戻るまで
-observe = "10s"                     # 外から見た IP の返事が来るまで
+observe = "10s"                     # グローバル IP の確認
 
-# 外から見た IP の確認。使われている間だけ行う。
+# グローバル IP の定期確認。回線の使用中だけ行う。
 [observe]
 recheck = "60s"
-retry = "5s"                        # 確認できなかったときに、やり直すまでの間隔
+retry = "5s"                        # 確認に失敗したときの再試行の間隔
 
-# IP を変える方法。軽い順に試し、効いたものを回線ごとに覚える。
+# IP を変える方法。切断時間の短い順に、同じ時間なら methods の順に試す。
+# 成功した組み合わせは回線ごとに記憶し、次回から使う。
 [rotation]
-methods = ["data", "airplane"]      # data = モバイルデータの入切、airplane = 機内モード
-holds = ["0s", "5s", "20s", "70s", "120s"]
-probe_lighter_every = 50            # この回数うまくいくごとに、1 つ軽い方法を試す(0 = 試さない)
+methods = ["data", "airplane"]      # data = モバイルデータのオフ・オン、airplane = 機内モードのオン・オフ
+holds = ["0s", "5s", "20s", "70s", "120s"]   # 切断しておく時間
+probe_lighter_every = 50            # この回数成功するごとに、より短時間で済む方法を 1 つ試す(0 = 試さない)
 
-# IP を返す窓口。書いた順に聞き、最初に答えたものを使う。2 つ以上を勧める。
-# 自分で用意したものに替えること。下の 2 つは第三者のサービス。
+# グローバル IP を返すサービス。書いた順に試し、最初に応答したものを使う。2 つ以上の指定を推奨。
+# 下の 2 つは第三者のサービスなので、できれば自分で用意したものに変える。
 [[observer]]
-format = "text"                     # 返事が IP だけ
+format = "text"                     # 応答が IP アドレスのみ
 url = "https://icanhazip.com/"
 
 [[observer]]
-format = "json"                     # 返事が JSON
+format = "json"                     # 応答が JSON
 url = "https://api64.ipify.org/?format=json"
 field = "ip"
 
@@ -68,10 +69,10 @@ max_connections = 512
 
 [[phone]]
 id = "pixel8a"
-serial = "XXXXXXXXXXXXXX"           # adb devices に出る番号
+serial = "XXXXXXXXXXXXXX"           # シリアル番号。mpxd --check か adb devices で確認できる
 
 [[line]]
 id = "povo"
 phone = "pixel8a"
-families = ["ipv4", "ipv6"]         # 使う種類と優先の順。IP の変化は、ここに書いた全部で見る
+families = ["ipv4", "ipv6"]         # 使う IP の種類(優先順)。ここに書いた種類がすべて変わると、IP の変更が成功になる
 max_connections = 256

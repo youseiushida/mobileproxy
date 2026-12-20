@@ -1,4 +1,4 @@
-//! HTTP プロキシ。CONNECT と、`http://` で始まる通常の要求を受ける。
+//! HTTP プロキシ。CONNECT と、`http://` で始まる通常のリクエストを受ける。
 
 use super::{Denied, Proxy};
 use crate::http::{Head, read_head, reason};
@@ -29,7 +29,7 @@ pub async fn serve(proxy: &Proxy, mut client: TcpStream) -> io::Result<()> {
     proxy.relay(client, opened, first).await
 }
 
-/// つなぐ先と、最初に送る中身。
+/// 接続先と、最初に送るデータ。
 fn plan(head: &Head) -> Option<(Target, Vec<u8>)> {
     if head.method == "CONNECT" {
         return Some((authority(&head.target, None)?, head.rest.clone()));
@@ -39,7 +39,7 @@ fn plan(head: &Head) -> Option<(Target, Vec<u8>)> {
     let (host, path) = rest.split_at(end);
     let slash = if path.starts_with('/') { "" } else { "/" };
     let mut out = format!("{} {slash}{path} HTTP/1.1\r\n", head.method).into_bytes();
-    // 1 本の接続で運ぶ要求は 1 つだけ。次の要求が別の宛先でも混ざらないように、終わったら閉じさせる
+    // 1 本の接続で運ぶリクエストは 1 つだけ。次のリクエストが別の宛先でも混ざらないように、終わったら閉じさせる
     let listed: Vec<&str> = head.header("connection").map(|v| v.split(',').map(str::trim).collect()).unwrap_or_default();
     for (name, value) in &head.headers {
         let hop = ["connection", "keep-alive", "upgrade", "te"].iter().any(|h| name.eq_ignore_ascii_case(h))
@@ -107,7 +107,7 @@ mod tests {
     }
 
     #[test]
-    fn 通常の要求は_認証を外して書き直す() {
+    fn 通常のリクエストは_認証を外して書き直す() {
         let h = head("POST", "http://example.com?q=1", &[
             ("Host", "example.com"),
             ("Proxy-Authorization", "Basic secret"),

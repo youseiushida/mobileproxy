@@ -1,4 +1,4 @@
-//! 外から見た IP を、対象の回線を通して聞く。回線を渡さないと呼べないので、自宅の IP を誤って測れない。
+//! グローバル IP を、対象の回線を通して問い合わせる。回線を渡さないと呼べないので、自宅の IP を誤って測れない。
 
 use crate::clock;
 use crate::http;
@@ -19,7 +19,7 @@ pub trait IpObserver: Send + Sync + 'static {
     fn observe<'a>(&'a self, line: &'a dyn Phone, families: &'a [Family]) -> BoxFuture<'a, Result<Ips, String>>;
 }
 
-/// 返事の読み方。
+/// 応答の読み方。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Format {
     Text,
@@ -55,11 +55,11 @@ impl HttpsObserver {
         let tunnel = line.open(&endpoint.target, &[family]).await.map_err(|e| e.name().to_string())?;
         let name = ServerName::try_from(host.to_string()).map_err(|e| e.to_string())?;
         let mut tls = self.tls.connect(name, tunnel.into_stream(self.deadline)).await.map_err(|e| e.to_string())?;
-        // HTTP/1.0 で聞くと、分割された返事(chunked)を読む必要が無い
+        // HTTP/1.0 で問い合わせると、分割された応答(chunked)を読む必要が無い
         let request = format!("GET {} HTTP/1.0\r\nHost: {host}\r\nAccept: */*\r\nConnection: close\r\n\r\n", endpoint.path);
         tls.write_all(request.as_bytes()).await.map_err(|e| e.to_string())?;
         let mut answer = Vec::new();
-        // 終わりの合図(close_notify)を省くサーバーがあるので、そこまでの中身で判断する
+        // 終了通知(close_notify)を省くサーバーがあるので、そこまでの中身で判断する
         let _ = tls.take(ANSWER_LIMIT).read_to_end(&mut answer).await;
         let ip = read_answer(&answer, &endpoint.format)?;
         if ip.is_ipv4() == (family == Family::Ipv4) { Ok(ip) } else { Err("answered with the other IP family".into()) }
@@ -109,7 +109,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 返事を読む() {
+    fn 応答を読む() {
         let ip: IpAddr = "203.0.113.5".parse().unwrap();
         let json = Format::Json { field: "ip".into() };
         assert_eq!(read_answer(b"HTTP/1.1 200 OK\r\nA: b\r\n\r\n203.0.113.5\n", &Format::Text), Ok(ip));

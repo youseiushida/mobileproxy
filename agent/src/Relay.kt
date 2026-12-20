@@ -24,8 +24,8 @@ import java.nio.ByteBuffer
  * mpxd からの接続を受け、モバイル回線へ中継する。すべて 1 本のスレッドで動き、止まる処理は呼ばない。
  *
  * 要求: [IP の種類と順番 u8][ポート u16][名前の長さ u8][名前]  種類は 4、6、46(v4 が先)、64(v6 が先)
- * 応答: [結果 u8]。0 なら、以後は両方向とも [長さ u16][中身] の枠。長さ 0 は送り終わり。
- * 送り終わりが無いまま閉じたら、異常終了。
+ * 応答: [結果 u8]。0 なら、以後は両方向とも [長さ u16][データ] のフレーム。長さ 0 は終端。
+ * 終端が無いまま閉じたら、異常終了。
  */
 class Relay(
     private val queue: MessageQueue,
@@ -38,7 +38,7 @@ class Relay(
     private val open = HashSet<Connection>()
 
     init {
-        // 既定の順番待ちは 50 本。一度にそれより多く来ると、adb がつなげずに断られる。呼び直すと OS の上限まで広がる
+        // 既定のバックログは 50 本。一度にそれより多く来ると、adb がつなげずに拒否される。呼び直すと OS の上限まで広がる
         Os.listen(server.fileDescriptor, Int.MAX_VALUE)
         queue.addOnFileDescriptorEventListener(server.fileDescriptor, EVENT_INPUT) { _, _ ->
             val socket = server.accept()
@@ -71,7 +71,7 @@ class Relay(
         private var upDone = false
         private var upBlocked = false
 
-        // 下り: 宛先 → 利用者。先頭 2 バイトは枠の長さ
+        // 下り: 宛先 → 利用者。先頭 2 バイトはフレームの長さ
         private val down: ByteBuffer = ByteBuffer.allocateDirect(BUFFER).apply { limit(0) }
         private var downEof = false
         private var downDone = false
@@ -214,7 +214,7 @@ class Relay(
         private fun fill(): Boolean {
             up.compact()
             val n = try { Os.read(lfd, up) } catch (e: ErrnoException) { if (e.errno != EAGAIN) throw e; -1 } finally { up.flip() }
-            if (n == 0) abort() // 送り終わりの枠が無いまま閉じられた
+            if (n == 0) abort() // 終端のフレームが無いまま閉じられた
             return n > 0
         }
 
