@@ -198,4 +198,4 @@ python -I scripts/mpxd-end-to-end.py <mpxd> <adb> agent/out/agent.jar <端末の
 
 ## ライセンス
 
-まだ決めていない(UNLICENSED)。決まるまで、複製・改変・再配布は許可していない。
+[MIT](LICENSE) © 2026 youseiushida
