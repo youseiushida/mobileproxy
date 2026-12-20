@@ -1,0 +1,29 @@
+2026-12-20T23:55:59+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / IWLAN,LTE / wifi_on=1
+合格  起動  1.1 秒で ready
+--- basic
+合格  IPv4 と IPv6 を確かめられている
+合格  HTTP の CONNECT: 出口が管理 API の言う IP と同じで、自宅の IP ではない
+合格  SOCKS5(名前はスマホ側で解決): 出口が管理 API の言う IP と同じで、自宅の IP ではない
+合格  HTTP の通常の要求: 出口が管理 API の言う IP と同じで、自宅の IP ではない
+合格  断る: パスワード違い  407 authentication_required
+合格  断る: 無い回線  502 unknown_line
+合格  断る: スマホ自身への接続  403 destination_denied
+合格  断る: スマホの内側の網への接続  403 destination_denied
+合格  断る: 無い名前  502 dns_failed
+合格  断る: 使わない設定の回線
+--- unplug
+合格  接続が切れた操作は、失敗と報告する
+合格  adb が戻ると、また使える  10.0 秒
+合格  機内モードは切れている
+--- limit
+合格  上限 5 秒で切ったまま放っておくと、自分で戻す  1.0 秒後に切れ、5.3 秒後に戻った
+--- speed
+失敗  10 MB を欠けずに受け取る  0.0 Mbps
+失敗  10 MB を欠けずに受け取る  0.0 Mbps
+失敗  10 MB を欠けずに受け取る  0.0 Mbps
+      agent のメモリ: VmRSS: 149408 kB RssAnon: 37688 kB
+      mpxd のメモリ: 11784 kB
+--- 終了
+合格  終了後: agent が残らず、スマホは元の設定  1.3 秒
+失敗 3 件

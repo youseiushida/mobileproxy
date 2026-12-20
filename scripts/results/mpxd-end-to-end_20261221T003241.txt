@@ -1,0 +1,44 @@
+2026-12-21T00:32:41+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / IWLAN,LTE / wifi_on=1
+サーバー: Linux 6.6.87.2-microsoft-standard-WSL2
+合格  起動  1.0 秒で ready
+--- basic
+合格  IPv4 と IPv6 を確かめられている
+合格  HTTP の CONNECT: 出口が管理 API の言う IP と同じで、自宅の IP ではない
+合格  SOCKS5(名前はスマホ側で解決): 出口が管理 API の言う IP と同じで、自宅の IP ではない
+合格  HTTP の通常の要求: 出口が管理 API の言う IP と同じで、自宅の IP ではない
+合格  断る: パスワード違い  407 authentication_required
+合格  断る: 無い回線  502 unknown_line
+合格  断る: スマホ自身への接続  403 destination_denied
+合格  断る: スマホの内側の網への接続  403 destination_denied
+合格  断る: 無い名前  502 dns_failed
+合格  断る: 使わない設定の回線
+--- rotate
+合格  1 回目  4.813 秒  data/0s=unchanged airplane/0s=changed
+合格  2 回目  4.106 秒  airplane/0s=changed
+合格  3 回目  4.169 秒  airplane/0s=changed
+合格  4 回目  4.095 秒  airplane/0s=changed
+合格  5 回目  4.094 秒  airplane/0s=changed
+合格  6 回目  4.203 秒  airplane/0s=changed
+合格  7 回目  4.116 秒  airplane/0s=changed
+合格  8 回目  4.105 秒  airplane/0s=changed
+      2 回目以降: 最短 4.094 秒、最長 4.203 秒。IPv4 は 9 種類 / 9
+合格  変更中の 2 つ目の指示は、同じ操作に合流する
+合格  断る: 変更中  502 line_not_ready
+--- crash
+合格  切っている最中の強制終了: スマホが元に戻る  1.9 秒
+合格  起動し直すと、また使える  3.1 秒で ready
+--- crash
+合格  切っている最中の強制終了: スマホが元に戻る  1.8 秒
+合格  起動し直すと、また使える  2.0 秒で ready
+--- crash
+合格  切っている最中の強制終了: スマホが元に戻る  1.8 秒
+合格  起動し直すと、また使える  2.2 秒で ready
+--- speed
+合格  10 MB を欠けずに受け取る  31.7 Mbps
+合格  10 MB を欠けずに受け取る  34.2 Mbps
+合格  10 MB を欠けずに受け取る  26.5 Mbps
+      agent のメモリ: VmRSS: 146432 kB RssAnon: 38964 kB
+--- 終了
+合格  終了後: agent が残らず、スマホは元の設定  1.4 秒
+失敗 0 件

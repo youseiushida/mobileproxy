@@ -1,0 +1,14 @@
+2026-12-20T23:59:00+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / IWLAN,LTE / wifi_on=1
+合格  起動  0.8 秒で ready
+--- parallel
+失敗  100 本とも欠けずに受け取る  64 本、3.4 秒 ['000 0', 'curl: (7) CONNECT tunnel failed, response 502']
+失敗  終わった接続が残っていない  13
+      agent のメモリ: VmRSS: 153492 kB RssAnon: 41644 kB
+--- parallel
+失敗  100 本とも欠けずに受け取る  60 本、2.4 秒 ['000 0', 'curl: (7) CONNECT tunnel failed, response 502']
+失敗  終わった接続が残っていない  30
+      agent のメモリ: VmRSS: 150784 kB RssAnon: 38804 kB
+--- 終了
+合格  終了後: agent が残らず、スマホは元の設定  1.4 秒
+失敗 4 件

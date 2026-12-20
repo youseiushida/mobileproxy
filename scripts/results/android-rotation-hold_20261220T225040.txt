@@ -1,0 +1,10 @@
+2026-12-20T22:50:50+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / IWLAN,LTE / wifi_on=1
+holds: 0
+     45 ms  radio state=0
+   1055 ms  start ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+   1743 ms  radio state=1
+   2162 ms  radio state=3
+   2438 ms  radio state=1
+   5750 ms  TRIAL hold=0s lost=386ms radio_off=1105ms actual_off=0ms up=3078ms observed=3587ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#6(v4,private) ip#4(v4,global) ip#5(v6,global) ip#5(v6,global)
+終了後: airplane=disabled wifi_on=1

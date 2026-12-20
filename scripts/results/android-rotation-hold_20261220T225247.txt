@@ -1,0 +1,12 @@
+2026-12-20T22:52:57+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / IWLAN,LTE / wifi_on=1
+method: data holds: 0 0 0 5 15 30
+    119 ms  radio state=0
+   1088 ms  start ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+   2186 ms  TRIAL data hold=0s lost=203ms radio_off=- actual_off=0ms up=199ms observed=893ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+   3137 ms  TRIAL data hold=0s lost=172ms radio_off=- actual_off=0ms up=168ms observed=777ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+   4087 ms  TRIAL data hold=0s lost=141ms radio_off=- actual_off=0ms up=185ms observed=808ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+  10150 ms  TRIAL data hold=5s lost=198ms radio_off=- actual_off=5000ms up=295ms observed=864ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+  26172 ms  TRIAL data hold=15s lost=205ms radio_off=- actual_off=15000ms up=248ms observed=816ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+  57387 ms  TRIAL data hold=30s lost=197ms radio_off=- actual_off=30000ms up=206ms observed=1017ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+終了後: airplane=disabled wifi_on=1 mobile_data=1

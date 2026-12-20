@@ -1,0 +1,13 @@
+2026-12-20T22:58:15+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / Unknown,LTE / wifi_on=1
+method: idle holds: 0 0 0 30 60 90 60
+    156 ms  radio state=0
+    941 ms  start ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+   1498 ms  TRIAL idle hold=0s lost=0ms radio_off=- actual_off=0ms up=0ms observed=555ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+   2058 ms  TRIAL idle hold=0s lost=0ms radio_off=- actual_off=0ms up=0ms observed=559ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+   2636 ms  TRIAL idle hold=0s lost=0ms radio_off=- actual_off=0ms up=0ms observed=577ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+  33325 ms  TRIAL idle hold=30s lost=0ms radio_off=- actual_off=30002ms up=0ms observed=685ms | v4_local=same v4_public=changed v6_local=same v6_public=same | ip#3(v4,private) ip#4(v4,global) ip#2(v6,global) ip#2(v6,global)
+  94024 ms  TRIAL idle hold=60s lost=0ms radio_off=- actual_off=60001ms up=0ms observed=697ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#4(v4,global) ip#2(v6,global) ip#2(v6,global)
+ 184816 ms  TRIAL idle hold=90s lost=0ms radio_off=- actual_off=90001ms up=0ms observed=790ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#4(v4,global) ip#2(v6,global) ip#2(v6,global)
+ 245656 ms  TRIAL idle hold=60s lost=0ms radio_off=- actual_off=60001ms up=0ms observed=836ms | v4_local=same v4_public=same v6_local=same v6_public=same | ip#3(v4,private) ip#4(v4,global) ip#2(v6,global) ip#2(v6,global)
+終了後: airplane=disabled wifi_on=1 mobile_data=1

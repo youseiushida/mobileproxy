@@ -1,0 +1,15 @@
+2026-12-21T00:23:18+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / IWLAN,LTE / wifi_on=1
+サーバー: Windows 10
+合格  起動  0.9 秒で ready
+--- parallel
+合格  100 本とも欠けずに受け取る  100 本、4.3 秒 
+合格  終わった接続が残らない  0.1 秒後に 0 本
+      agent のメモリ: VmRSS: 152212 kB RssAnon: 40832 kB
+--- parallel
+合格  100 本とも欠けずに受け取る  100 本、3.6 秒 
+合格  終わった接続が残らない  0.0 秒後に 0 本
+      agent のメモリ: VmRSS: 158520 kB RssAnon: 47116 kB
+--- 終了
+合格  終了後: agent が残らず、スマホは元の設定  1.5 秒
+失敗 0 件

@@ -1,0 +1,37 @@
+2026-12-20T22:46:27+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo
+hold=45s limit=45s mobile_data_always_on(元の値)=1
+      0 ms  uid=2000
+     44 ms  == A: 見るだけ。要求なし
+     54 ms  watch onAvailable net=115
+     54 ms  A up=true
+     55 ms  watch onCapabilitiesChanged net=115 validated=true foreground=false
+     57 ms  watch onLinkPropertiesChanged net=115 ip#1(v6,global) ip#2(v4,private)
+    122 ms  mobile_data_always_on=0 rc=0
+    197 ms  watch onLost net=115
+    198 ms  RESULT A 要求が無いと網が消える=true
+    198 ms  == B: requestNetwork を保持
+    465 ms  request onAvailable net=116
+    466 ms  request onCapabilitiesChanged net=116 validated=false foreground=true
+    466 ms  RESULT B 網を得た=true took=268ms
+    468 ms  request onLinkPropertiesChanged net=116 ip#1(v6,global) ip#2(v4,private)
+    473 ms  watch onAvailable net=116
+    473 ms  watch onCapabilitiesChanged net=116 validated=false foreground=true
+    776 ms  egress bound v4 OK public=ip#3(v4,global) local=ip#2(v4,private) took=310ms
+    797 ms  watch onCapabilitiesChanged net=116 validated=true foreground=true
+    805 ms  request onCapabilitiesChanged net=116 validated=true foreground=true
+   1122 ms  egress bound v6 OK public=ip#1(v6,global) local=ip#1(v6,global) took=345ms
+   1998 ms  egress default v4 OK public=ip#4(v4,global) local=ip#5(v4,private) took=875ms
+   2189 ms  egress default v6 OK public=ip#6(v6,global) local=ip#6(v6,global) took=189ms
+  47192 ms  RESULT B 45 秒の無通信でも保持=true
+  47697 ms  egress bound v4 OK public=ip#3(v4,global) local=ip#2(v4,private) took=504ms
+  47992 ms  egress bound v6 OK public=ip#1(v6,global) local=ip#1(v6,global) took=294ms
+  47993 ms  == C: 要求をやめる
+  48073 ms  watch onLost net=116
+  48085 ms  RESULT C やめると網が消える=true
+  48098 ms  egress bound-after-lost v4 FAILED ConnectException took=10ms
+  48101 ms  egress bound-after-lost v6 FAILED ConnectException took=3ms
+  48358 ms  egress default v4 OK public=ip#4(v4,global) local=ip#5(v4,private) took=257ms
+  48663 ms  egress default v6 OK public=ip#6(v6,global) local=ip#6(v6,global) took=304ms
+  48748 ms  mobile_data_always_on=1 rc=0
+戻った後の値: 1

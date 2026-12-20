@@ -1,0 +1,4 @@
+-keep class mproxy.MainKt { public static void main(java.lang.String[]); }
+-dontobfuscate
+-dontwarn java.lang.invoke.StringConcatFactory
+-dontwarn org.jetbrains.annotations.**

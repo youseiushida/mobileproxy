@@ -1,0 +1,9 @@
+disallowed-methods = [
+  { path = "tokio::time::sleep", reason = "待つ処理は clock.rs だけに置く" },
+  { path = "tokio::time::sleep_until", reason = "待つ処理は clock.rs だけに置く" },
+  { path = "tokio::time::timeout", reason = "待つ処理は clock.rs だけに置く" },
+  { path = "tokio::time::interval", reason = "待つ処理は clock.rs だけに置く" },
+  { path = "std::thread::sleep", reason = "待つ処理は clock.rs だけに置く" },
+  { path = "std::time::SystemTime::now", reason = "時刻の取得は clock.rs だけに置く" },
+  { path = "std::time::Instant::now", reason = "時刻の取得は clock.rs だけに置く" },
+]

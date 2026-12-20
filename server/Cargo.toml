@@ -1,0 +1,26 @@
+[package]
+name = "mpxd"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+description = "1 台のサーバーにつながったスマホのモバイル回線を、プロキシとして提供する"
+
+[dependencies]
+httparse = "1.10.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.2", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+webpki-roots = "1.0.12"
+
+[dev-dependencies]
+tokio = { version = "1.54.2", features = ["test-util"] }
+
+[profile.release]
+lto = "thin"
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "forbid"

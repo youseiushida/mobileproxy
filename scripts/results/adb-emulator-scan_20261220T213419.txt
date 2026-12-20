@@ -1,0 +1,8 @@
+2026-12-20T21:34:19+09:00
+Android Debug Bridge version 1.0.41
+Version 37.0.1-15733141
+listeners_5555-5585:
+  TCP         0.0.0.0:5555           0.0.0.0:0              LISTENING       5820
+  TCP         [::]:5555              [::]:0                 LISTENING       5820
+default max_port=default window=15s emulators_seen=[]
+limited max_port=5554 window=15s emulators_seen=[]

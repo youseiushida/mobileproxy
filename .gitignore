@@ -1,0 +1,9 @@
+/server/target/
+/agent/out/
+# 認証情報、端末の番号、動かした記録
+/server/config.toml
+/server/credentials.toml
+/server/state.json
+/server/state.json.new
+*.pem
+*.key

@@ -1,0 +1,18 @@
+2026-12-20T23:41:59+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / IWLAN,LTE / wifi_on=1
+合格  起動  1.0 秒で ready
+--- rotate
+合格  1 回目  5.155 秒  data/0s=unchanged airplane/0s=changed
+合格  2 回目  4.157 秒  airplane/0s=changed
+合格  3 回目  4.337 秒  airplane/0s=changed
+合格  4 回目  3.915 秒  airplane/0s=changed
+合格  5 回目  3.972 秒  airplane/0s=changed
+合格  6 回目  4.055 秒  airplane/0s=changed
+合格  7 回目  3.846 秒  airplane/0s=changed
+合格  8 回目  4.2 秒  airplane/0s=changed
+      2 回目以降: 最短 3.846 秒、最長 4.337 秒。IPv4 は 9 種類 / 9
+合格  変更中の 2 つ目の指示は、同じ操作に合流する
+合格  断る: 変更中  502 line_not_ready
+--- 終了
+合格  終了後: agent が残らず、スマホは元の設定  1.4 秒
+失敗 0 件

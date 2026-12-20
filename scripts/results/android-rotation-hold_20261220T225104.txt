@@ -1,0 +1,52 @@
+2026-12-20T22:51:13+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / IWLAN,LTE / wifi_on=1
+holds: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    282 ms  radio state=0
+   1170 ms  start ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+   2060 ms  radio state=1
+   2184 ms  radio state=3
+   2428 ms  radio state=1
+   5626 ms  TRIAL hold=0s lost=807ms radio_off=1013ms actual_off=2ms up=2824ms observed=3440ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#6(v4,private) ip#4(v4,global) ip#5(v6,global) ip#5(v6,global)
+   6355 ms  radio state=3
+   6622 ms  radio state=1
+   9818 ms  TRIAL hold=0s lost=558ms radio_off=728ms actual_off=1ms up=2841ms observed=3457ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#9(v4,private) ip#7(v4,global) ip#8(v6,global) ip#8(v6,global)
+  10671 ms  radio state=3
+  10898 ms  radio state=1
+  14031 ms  TRIAL hold=0s lost=618ms radio_off=854ms actual_off=0ms up=2781ms observed=3359ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#12(v4,private) ip#10(v4,global) ip#11(v6,global) ip#11(v6,global)
+  14928 ms  radio state=3
+  15268 ms  radio state=1
+  18450 ms  TRIAL hold=0s lost=602ms radio_off=897ms actual_off=0ms up=2920ms observed=3522ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#15(v4,private) ip#13(v4,global) ip#14(v6,global) ip#14(v6,global)
+  19333 ms  radio state=3
+  19602 ms  radio state=1
+  22933 ms  TRIAL hold=0s lost=718ms radio_off=883ms actual_off=0ms up=2945ms observed=3599ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#18(v4,private) ip#16(v4,global) ip#17(v6,global) ip#17(v6,global)
+  23740 ms  radio state=3
+  23966 ms  radio state=1
+  27082 ms  TRIAL hold=0s lost=632ms radio_off=806ms actual_off=0ms up=2826ms observed=3341ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#21(v4,private) ip#19(v4,global) ip#20(v6,global) ip#20(v6,global)
+  28006 ms  radio state=3
+  28209 ms  radio state=1
+  31305 ms  TRIAL hold=0s lost=710ms radio_off=924ms actual_off=0ms up=2742ms observed=3298ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#24(v4,private) ip#22(v4,global) ip#23(v6,global) ip#23(v6,global)
+  31989 ms  radio state=3
+  32227 ms  radio state=1
+  35502 ms  TRIAL hold=0s lost=505ms radio_off=684ms actual_off=0ms up=2905ms observed=3512ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#27(v4,private) ip#25(v4,global) ip#26(v6,global) ip#26(v6,global)
+  36434 ms  radio state=3
+  36644 ms  radio state=1
+  39777 ms  TRIAL hold=0s lost=711ms radio_off=932ms actual_off=0ms up=2827ms observed=3342ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#30(v4,private) ip#28(v4,global) ip#29(v6,global) ip#29(v6,global)
+  40695 ms  radio state=3
+  40946 ms  radio state=1
+  44253 ms  TRIAL hold=0s lost=774ms radio_off=918ms actual_off=0ms up=3070ms observed=3558ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#33(v4,private) ip#31(v4,global) ip#32(v6,global) ip#32(v6,global)
+  45124 ms  radio state=3
+  45365 ms  radio state=1
+  48629 ms  TRIAL hold=0s lost=677ms radio_off=869ms actual_off=3ms up=2847ms observed=3502ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#36(v4,private) ip#34(v4,global) ip#35(v6,global) ip#35(v6,global)
+  49443 ms  radio state=3
+  49641 ms  radio state=1
+  53011 ms  TRIAL hold=0s lost=651ms radio_off=814ms actual_off=1ms up=2991ms observed=3567ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#39(v4,private) ip#37(v4,global) ip#38(v6,global) ip#38(v6,global)
+  53805 ms  radio state=3
+  54020 ms  radio state=1
+  57068 ms  TRIAL hold=0s lost=676ms radio_off=792ms actual_off=1ms up=2791ms observed=3261ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#42(v4,private) ip#40(v4,global) ip#41(v6,global) ip#41(v6,global)
+  57614 ms  radio state=3
+  57862 ms  radio state=1
+  61243 ms  TRIAL hold=0s lost=424ms radio_off=547ms actual_off=1ms up=2924ms observed=3627ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#45(v4,private) ip#43(v4,global) ip#44(v6,global) ip#44(v6,global)
+  62061 ms  radio state=3
+  62307 ms  radio state=1
+  65904 ms  TRIAL hold=0s lost=644ms radio_off=817ms actual_off=0ms up=3222ms observed=3842ms | v4_local=changed v4_public=changed v6_local=changed v6_public=changed | ip#48(v4,private) ip#46(v4,global) ip#47(v6,global) ip#47(v6,global)
+終了後: airplane=disabled wifi_on=1

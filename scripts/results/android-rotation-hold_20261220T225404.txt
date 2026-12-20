@@ -1,0 +1,8 @@
+2026-12-20T22:54:14+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=,povo / IWLAN,LTE / wifi_on=1
+method: data holds: 60 90
+     44 ms  radio state=0
+    891 ms  start ip#3(v4,private) ip#1(v4,global) ip#2(v6,global) ip#2(v6,global)
+  62096 ms  TRIAL data hold=60s lost=234ms radio_off=- actual_off=60001ms up=270ms observed=966ms | v4_local=same v4_public=changed v6_local=same v6_public=same | ip#3(v4,private) ip#4(v4,global) ip#2(v6,global) ip#2(v6,global)
+ 153387 ms  TRIAL data hold=90s lost=233ms radio_off=- actual_off=90001ms up=212ms observed=1056ms | v4_local=same v4_public=changed v6_local=same v6_public=same | ip#3(v4,private) ip#5(v4,global) ip#2(v6,global) ip#2(v6,global)
+終了後: airplane=disabled wifi_on=1 mobile_data=1

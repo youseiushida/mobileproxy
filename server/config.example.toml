@@ -1,0 +1,77 @@
+# mpxd の設定の見本。すべての項目が必須で、コードは既定値を持たない。
+# 相対パスは、このファイルの場所から見たもの。長さは 500ms、90s、2m の形で書く。
+
+credentials = "credentials.toml"    # 認証情報。credentials.example.toml を写して作る
+state = "state.json"                # 学習した結果などを残すファイル。自動で作られる
+
+[adb]
+program = "adb"                     # adb サーバーが動いていないときの起動にだけ使う
+port = 5037                         # adb サーバーのポート
+agent = "../agent/out/agent.jar"    # agent/build.sh で作る
+retry = "2s"                        # スマホ側が落ちたときに、起動し直すまでの間隔
+
+# 管理 API。ループバック以外で待ち受けるときは、次の 3 行を足す。
+#   [api.tls]
+#   certificate = "cert.pem"
+#   key = "key.pem"
+[api]
+bind = "127.0.0.1:8081"
+max_connections = 64                # 出来事を受け取り続ける接続も数に入る
+events = 1000                       # 残しておく出来事の件数
+
+[pool]
+min_ready = 0                       # IP を変える間も残す回線の数
+
+# 「まだ来ない」のか「もう来ない」のかを、ここで区切る。正常なときの速さには影響しない。
+[deadlines]
+agent_start = "15s"
+accept_retry = "1s"                 # 新しい接続を受け付けられなかったときに、やり直すまでの間隔
+handshake = "10s"                   # 利用者が最初の要求を送り終えるまで
+connect = "20s"                     # 宛先につながるまで
+idle = "5m"                         # やり取りの無い接続を閉じるまで(最長でこの 2 倍)
+drain = "0s"                        # IP を変える前に、使用中の接続が終わるのを待つ長さ
+cut = "15s"                         # 切れたという通知が来るまで
+restore = "60s"                     # 回線が戻るまで
+observe = "10s"                     # 外から見た IP の返事が来るまで
+
+# 外から見た IP の確認。使われている間だけ行う。
+[observe]
+recheck = "60s"
+retry = "5s"                        # 確認できなかったときに、やり直すまでの間隔
+
+# IP を変える方法。軽い順に試し、効いたものを回線ごとに覚える。
+[rotation]
+methods = ["data", "airplane"]      # data = モバイルデータの入切、airplane = 機内モード
+holds = ["0s", "5s", "20s", "70s", "120s"]
+probe_lighter_every = 50            # この回数うまくいくごとに、1 つ軽い方法を試す(0 = 試さない)
+
+# IP を返す窓口。書いた順に聞き、最初に答えたものを使う。2 つ以上を勧める。
+# 自分で用意したものに替えること。下の 2 つは第三者のサービス。
+[[observer]]
+format = "text"                     # 返事が IP だけ
+url = "https://icanhazip.com/"
+
+[[observer]]
+format = "json"                     # 返事が JSON
+url = "https://api64.ipify.org/?format=json"
+field = "ip"
+
+[[listener]]
+protocol = "http"
+bind = "127.0.0.1:8080"
+max_connections = 512
+
+[[listener]]
+protocol = "socks5"
+bind = "127.0.0.1:1080"
+max_connections = 512
+
+[[phone]]
+id = "pixel8a"
+serial = "XXXXXXXXXXXXXX"           # adb devices に出る番号
+
+[[line]]
+id = "povo"
+phone = "pixel8a"
+families = ["ipv4", "ipv6"]         # 使う種類と優先の順。IP の変化は、ここに書いた全部で見る
+max_connections = 256
