@@ -18,7 +18,7 @@ pub struct Entry {
 
 #[derive(Debug, Serialize)]
 pub struct Page {
-    /// `after` より後の一部が、もう残っていない。今の状態は `GET /lines` で取り直す。
+    /// `after` より後の一部が、もう残っていない。現在の状態は `GET /lines` で再取得する。
     pub truncated: bool,
     pub events: Vec<Entry>,
 }

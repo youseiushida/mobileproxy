@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# APK なし(shell 権限)で、モバイル回線の requestNetwork を保持できるか、固定して通信できるかを測る。
+# APK なし(shell 権限)で、モバイル回線の requestNetwork を保持できるか、固定して通信できるかを計測する。
 # 使い方: scripts/android-net-hold.sh <adb のパス> <Android SDK のパス> <端末のシリアル>
 # 端末の mobile_data_always_on を一時的に 0 にし、終わったら元の値へ戻す。機内モードや回線のオン・オフはしない。
 # 端末にはプログラムを 1 つ置き、終わったら消す。シリアルと IP アドレスは記録しない。

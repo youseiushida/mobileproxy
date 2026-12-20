@@ -11,7 +11,7 @@
 
 1. **そのまま使える完成品は見つからなかった。** 「Rust の制御 + 複数の Android + 漏れない固定 + 復帰まで確かめる再接続」を全部備えたものは無い。
 2. **機能ごとに参考になる実装はある。** 下の「機能ごとの参考実装」を参照。
-3. **何秒切れば IP が変わるかは、公開情報からは決められない。** 実装の値は 0.5〜60 秒とばらばら。切る長さを変えて測った記録は 1 件しか見つからず、端末も回線も違う。
+3. **何秒切れば IP が変わるかは、公開情報からは決められない。** 実装の値は 0.5〜60 秒とばらばら。切る長さを変えて計測した記録は 1 件しか見つからず、端末も回線も違う。
 4. **自宅回線への漏れは、多くの実装にある。** 固定するコマンドを呼んでいても、失敗したときの扱いで漏れる。
 5. **導入してはいけないものがある。** 下の「使ってはいけないもの」を参照。
 
@@ -24,16 +24,16 @@
 | 後始末 | scrcpy `CleanUp.java:187-222` | 別プロセスが標準入力の終わりを待ち、設定を戻す | G |
 | 端末の抜き差しの検出 | gnirehtet | `host:track-devices` で通知を受ける。PC 側から adb で制御する 12 件(A)は、どれも使っていない | G |
 | つながったことの確認 | scrcpy `app/src/server.c:493-510` | adb 越しの接続は成功を信用せず、1 バイト読む | G |
-| ネットワークの変化の見分け | 5G-Proxy-Pro | 変化を 4 通りに分ける。失敗の記録が最も多い | B |
+| ネットワークの変化の検出 | 5G-Proxy-Pro | 変化を 4 通りに分ける。失敗の記録が最も多い | B |
 | 使ってよいネットワークかの判定 | cellular-proxy-bridge `NetworkMonitor.java:108-133` | 能力とブロック状態が揃うまで使わない | D |
 | 状態の管理 | MariusTu/MobileProxy | イベント → スレッド 1 本 → `reconcile()` | D |
 | 軽い中継 | proxcell | スレッド 1 本の Selector。上限を実測で決めている | B |
-| 再接続と復帰 | ProxyHub `agent.py:241-246`、`hub.py:200-222` | 起動時に機内モードを戻す。番号で二重実行を防ぐ | E |
-| 切断と復帰の待ち方 | Proxari `IpRotationCoordinator.kt:265-277` | 期限つきのイベントで待つ。ただし時間切れのとき、回線を戻す処理を飛ばす欠陥がある | C |
+| 再接続と復帰 | ProxyHub `agent.py:241-246`、`hub.py:200-222` | 起動時に機内モードを解除する。番号で二重実行を防ぐ | E |
+| 切断と復帰の待機方法 | Proxari `IpRotationCoordinator.kt:265-277` | 期限つきのイベントで待つ。ただし時間切れのとき、回線を復帰させる処理を飛ばす欠陥がある | C |
 | 出口の故障の判定 | hxmy-proxy `EgressHealth.kt:28-50` | 失敗の回数ではなく、失敗した宛先の種類の数で見る | E |
 | 複数台の入れ替え | phone-ip-rotator、mobile-proxy-daemon | 準備済みへ先に移る。1 台ずつ、他に使える回線があるときだけ外す | A・F |
 | 通知と確認の併用 | openvohive | 通知を合図に状態を問い合わせ直す。15 秒ごとの確認も残す | F |
-| IP が変わる時間の測り方 | stepanic、mobile-proxy-tester | 境目を探してから余裕を足す。1 件ごとに記録する | D・G |
+| IP が変わる時間の計測方法 | stepanic、mobile-proxy-tester | 境目を探してから余裕を追加する。1 件ごとに記録する | D・G |
 
 ## 横に見て分かったこと
 
@@ -59,9 +59,9 @@ Android で固定できないとき拒否する例は、SocksBypass、cellular-p
 
 - **回線を切ったまま残る。** Proxy-4GMobile、phone-ip-rotator、Proxari、CellularProxy で、途中の失敗や時間切れのときに起こりうる(コードの読み)。
 - **失敗や同じ IP を「成功」と返す。** opa-lte2proxy、Proxy-4GMobile。
-- **通信断を「IP が変わった」と数える。** rotating-proxy-5g `rotate_proxy.sh:45-49`。
+- **通信断を「IP が変わった」とみなす。** rotating-proxy-5g `rotate_proxy.sh:45-49`。
 - **ネットワークが消えたのに通知が来ない端末がある。** Huawei の EMUI は、通知なしに利用権を取り上げる(phone-proxy-app `CellularBinder.kt:121-133`)。5G-Proxy-Pro も同じ種類の問題に、60 秒ごとの再要求で対処している。
-- **古い接続の閉じ方で、新しい回線が遅くなる。** 5G-Proxy-Pro の記録では、普通に閉じると残った接続の再送で帯域が埋まった。全部を強制切断すると、今度は末尾が欠けた。今は正常終了と異常終了で閉じ方を分けている。
+- **古い接続のクローズ処理で、新しい回線が遅くなる。** 5G-Proxy-Pro の記録では、普通に閉じると残った接続の再送で帯域が埋まった。全部を強制切断すると、今度は末尾が欠けた。今は正常終了と異常終了でクローズ処理を分けている。
 
 ### SIM・eSIM の選択と切り替え
 
@@ -84,15 +84,15 @@ Android で固定できないとき拒否する例は、SocksBypass、cellular-p
 
 ### ほとんど、またはまったく見つからなかったもの
 
-- 再接続の前に、使用中の接続が終わるのを待つ作り。見つかったのは CellularProxy だけ(最大 15 秒、コードに固定)。端末 1 台の中の話で、複数台の入れ替えとは結びついていない。
-- 「最低何台は残す」を設定で決められる作り。モデムの 9 件では無いと確認した。他の組の記録にも出てこない。
-- shell 権限のプロセスが、APK なしでモバイル回線を要求して持ち続ける作り。**自作の前提になりうるのに、前例が無い。**
+- 再接続の前に、使用中の接続が終わるのを待つ設計。見つかったのは CellularProxy だけ(最大 15 秒、コードに固定)。端末 1 台の中の話で、複数台の入れ替えとは結びついていない。
+- 「最低何台は残す」を設定で決められる設計。モデムの 9 件では無いと確認した。他の組の記録にも出てこない。
+- shell 権限のプロセスが、APK なしでモバイル回線を要求して持ち続ける設計。**自作の前提になりうるのに、前例が無い。**
 
 ### 待ち時間をゼロにできるか
 
 - ネットワークの喪失と復帰、端末の抜き差しは、通知で受け取れる。
 - 通信会社の出口だけが変わった場合は、端末に通知が来ない。外部に問い合わせて確かめるしかない。
-- 通知が来ない端末の記録があるため、通知だけに頼る作りには危険がある。よくできた実装は、保険の確認も残している。
+- 通知が来ない端末の記録があるため、通知だけに頼る設計には危険がある。よくできた実装は、保険の確認も残している。
 - 「何秒切るか」は回線しだい。設定値として外から入れる対象になる。
 
 ## 使ってはいけないもの
@@ -105,7 +105,7 @@ Android で固定できないとき拒否する例は、SocksBypass、cellular-p
 | NetBridgePro | SOCKS4 で認証を素通りできる。adb を第三者の配布元から、検証なしで取得する |
 | proxyrack、forproxyband | 第三者の通信を自分の回線に流す仕組みを持つ(proxyrack は任意で、既定はオフ) |
 | heiher/socks5 の配布 APK | 署名の鍵の管理に問題があり、作者のものだと署名だけでは確かめられない |
-| MobileProxyBackend | 入口に認証が無く、誰でも端末を登録できる |
+| MobileProxyBackend | エンドポイントに認証が無く、誰でも端末を登録できる |
 
 Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証なしで広く待ち受ける。試すなら注意がいる。
 
@@ -131,7 +131,7 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 | Nuulz/android-ip-rotator-adb | ○ | 機内モードのコマンドごとの成否の記録 |
 | patriciojlg/tinyproxy-manager | △ | プロキシ越しの健康確認だけ参考 |
 | vanishedboi-netizen/AndroidAirplaneToggle_withIPRenewCheker | △ | 端末上のボタン |
-| androchini44-design/android-adb-lte-proxy | △ | 避ける例。測る経路を間違えている |
+| androchini44-design/android-adb-lte-proxy | △ | 避ける例。計測する経路を間違えている |
 | erladitia14/AndroProxy | △ | 避ける例。固定に失敗すると自宅回線へフォールバックする |
 | prescience-data/4g-rotator | △ | 合図が外部のクラウドを通る |
 | noQuli/hotspot-ip-rotation | △ | 手順書だけ |
@@ -174,7 +174,7 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 |---|---|---|
 | YannKdev/ProxyHub | ◎ | 再接続と復帰が最も丁寧。root が必要で固定は無い |
 | wresource/hxmy-proxy | ○ | 故障の判定が実測にもとづく。AGPL |
-| neboyang/phone-proxy-app | ○ | 入口 1 つで端末を選ぶ形。流用は不可 |
+| neboyang/phone-proxy-app | ○ | エンドポイント 1 つで端末を選ぶ形。流用は不可 |
 | forproxyband/android-proxy-app | ○ | 失敗の記録は豊富。導入はしない |
 | t0saki/DroidExit | ○ | 固定のやり方だけ参考。既定は認証なし |
 | makssest06-alt/open-mobile-proxy | △ | 認証に不備があり、通信の順序が崩れうる |
@@ -196,7 +196,7 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 | vitovt/Raspberry3Proxy | ○ | 差し込み位置とインターフェイスでのバインド |
 | androchini44-design/huawei-hilink-lte-proxy | △ | Huawei の API の例 |
 | IsNaRm/4GModem-MobileProxy-Configurator | △ | ネットワークの種類を往復させる方法 |
-| evairo176/rotating-proxy-5g | △ | 通信断を成功と数える |
+| evairo176/rotating-proxy-5g | △ | 通信断を成功とみなす |
 | paulcjh/rpi-lte-proxy | △ | 134 行だけ |
 
 ### G. adb の基盤技術と周辺(7 件)→ [詳細](20261220_mobileproxy-survey_g-adb-foundation.md)
@@ -219,8 +219,8 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 
 1. ~~Pixel 8 で、shell 権限のプロセスがモバイル回線を要求し、持ち続けられるか。~~ Pixel 8a で確認済み(`docs/measurements/20261220_mobileproxy-design_pixel8a-net-hold.md`)。
 2. 機内モードの間も、USB の adb がつながったままか。A の実装はこれを前提にしているが、根拠は書いていない。
-3. **回線ごとに**、何秒切れば IP が変わるか。0 秒から 90 秒程度まで測る。
-4. データのオン・オフだけで IP が変わるか。機内モードが要るか。
+3. **回線ごとに**、何秒切れば IP が変わるか。0 秒から 90 秒程度まで計測する。
+4. データのオン・オフだけで IP が変わるか。機内モードが必要か。
 5. IP が変わらなかったとき、端末の私設 IP も同じままか。
 6. IP だけが変わったとき、Pixel 8 にはどの通知が来るか。
 7. shell 権限のプロセスから、登録済みの eSIM を切り替えられるか。切り替えに何秒かかるか。
@@ -230,6 +230,6 @@ Proxy-4GMobile、DroidExit、minjaedevs、stepanic も、既定では認証な�
 
 - 5G-Proxy-Pro などの「実測」は作者の記録で、こちらでは再現していない。
 - heiher/socks5 の本体(`hev-socks5-server`)、proxyrack と proxidize のバイナリ、forproxyband のサーバー側は読めていない。
-- 主要な指摘(mobile-proxy-node の鍵の登録、ProxyHub の復旧、5G-Proxy-Pro の閉じ方など)は原文と照合した。すべての行番号を照合したわけではない。
+- 主要な指摘(mobile-proxy-node の鍵の登録、ProxyHub の復旧、5G-Proxy-Pro のクローズ処理など)は原文と照合した。すべての行番号を照合したわけではない。
 - 以前の浅い調査 [github-mobile-proxy-survey](20261220_mobileproxy-design_github-mobile-proxy-survey.md) と食い違う所は、この文書と詳細記録が正しい。
 - 最初に見た 5 件(AppBox など)は別の記録 [reference-oss-review](20261220_mobileproxy-design_reference-oss-review.md) にあり、56 件には含めていない。

@@ -7,7 +7,7 @@ use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 
-/// `retry` は、受け付けに失敗したとき(開けるファイルの数の上限など)に、やり直すまでの間隔。
+/// `retry` は、受け付けに失敗したとき(開けるファイルの数の上限など)に、再試行するまでの間隔。
 pub async fn serve<F>(listener: TcpListener, max_connections: usize, retry: Duration, handle: impl Fn(TcpStream) -> F)
 where
     F: Future<Output = ()> + Send + 'static,

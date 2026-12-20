@@ -114,7 +114,7 @@ async fn run(path: &Path) -> Result<(), String> {
         tokio::spawn(accept::serve(listener, max_connections, retry, move |c| proxy.clone().handle(c, protocol)));
     }
     log("started");
-    // 終わるときに特別な後始末は要らない。接続が切れれば、agent が回線を戻して終わる
+    // 終わるときに特別な後始末は不要。接続が切れれば、agent が回線を復帰させて終わる
     tokio::signal::ctrl_c().await.map_err(|e| e.to_string())
 }
 

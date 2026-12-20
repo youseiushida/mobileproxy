@@ -12,7 +12,7 @@ impl Users {
     pub fn authorize<'a>(&self, username: &'a str, password: &str) -> Option<&'a str> {
         let (user, line) = username.split_once(LINE_MARK)?;
         let known = self.0.get(user);
-        // いない利用者でも同じだけ比べ、答えるまでの時間で見分けられないようにする
+        // いない利用者でも同じだけ比較し、答えるまでの時間で見分けられないようにする
         let matches = same_secret(known.map_or("", String::as_str), password);
         (known.is_some() && matches).then_some(line)
     }
@@ -29,7 +29,7 @@ impl Users {
     }
 }
 
-/// 途中で打ち切らずに比べる。何文字目まで合っていたかを、時間から推測させない。
+/// 途中で打ち切らずに比較する。何文字目まで合っていたかを、時間から推測させない。
 pub fn same_secret(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     let mut difference = u8::from(a.len() != b.len());

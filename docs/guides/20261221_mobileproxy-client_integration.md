@@ -75,7 +75,7 @@ mobileproxy(実行ファイルは `mpxd`)は、USB で接続したスマホの�
 
 1. 処理を終え、その回線の接続を閉じる。
 2. `POST /lines/{id}/rotate` を呼び、レスポンスの `operation` を保存する。
-3. `GET /events` に SSE で接続する。`Last-Event-ID` は付けない。接続する前に完了していても、保持されているイベントから見つかる。
+3. `GET /events` に SSE で接続する。`Last-Event-ID` は付けない。接続する前に IP の変更が完了していても、保持されている完了イベントを受信できる。
 4. `type` が `rotation_finished` で、`operation` が一致するイベントを待つ。通常は 5 秒以内に届く。初回など、有効な方法を自動で探している間は時間がかかるため、タイムアウトは 15 分程度にする。
 5. `result` を確認する。
 

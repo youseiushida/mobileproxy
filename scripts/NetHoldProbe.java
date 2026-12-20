@@ -28,7 +28,7 @@ import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
 /**
- * shell 権限(APK なし)で requestNetwork を保持できるか、bindSocket でモバイル回線から出られるかを測る。
+ * shell 権限(APK なし)で requestNetwork を保持できるか、bindSocket でモバイル回線から出られるかを計測する。
  * 引数: <mobile_data_always_on の元の値> <保持する秒数> <ネットワークの変化を待つ上限の秒数>
  * IP アドレスは出力せず、同じものに同じ番号(ip#N)を付ける。
  */

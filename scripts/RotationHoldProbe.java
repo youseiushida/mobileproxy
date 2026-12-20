@@ -20,11 +20,11 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 機内モード(airplane)かモバイルデータ(data)で切っておく時間を変え、IP が変わるかを測る。requestNetwork は最初から最後まで保持する。
+ * 機内モード(airplane)かモバイルデータ(data)で切っておく時間を変え、IP が変わるかを計測する。requestNetwork は最初から最後まで保持する。
  * idle は対照。回線を切らず、通信もしないで同じ時間だけ待つ。
  * 引数: <airplane|data|idle> <イベントを待つ上限の秒数> <切っておく秒数>...
  * 切っておく時間は、ネットワークの喪失(airplane では無線の停止も)の通知を受け取った時点から数える。
- * IPv4 はアドレス、IPv6 は先頭 64 ビットで比べる。アドレスは出力せず、同じものに同じ番号を付ける。
+ * IPv4 はアドレス、IPv6 は先頭 64 ビットで比較する。アドレスは出力せず、同じものに同じ番号を付ける。
  */
 public final class RotationHoldProbe {
     static final class Event {
@@ -109,7 +109,7 @@ public final class RotationHoldProbe {
     static String fetch(Network n, boolean v4) throws Exception {
         try { return id(NetHoldProbe.fetch(n, v4)[0]); }
         catch (java.io.IOException first) {
-            // ネットワークが使えると確かめられる前は失敗しうるので、確認の通知を待って 1 回だけやり直す
+            // ネットワークが使えると確かめられる前は失敗しうるので、確認の通知を待って 1 回だけ再試行する
             await(NET, "validated");
             try { return id(NetHoldProbe.fetch(n, v4)[0]); } catch (java.io.IOException e) { return "unknown"; }
         }

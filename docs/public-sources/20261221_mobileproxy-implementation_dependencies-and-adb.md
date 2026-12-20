@@ -6,7 +6,7 @@
 
 **使うのをやめるべき致命的な問題は見つからなかった。** 知っておくべき点が 1 つある。
 
-- `ring` の `default_provider` は、rustls 0.23.48 から非推奨になった。理由は「耐量子計算機暗号に対応していない」([rustls 0.23.49](https://docs.rs/crate/rustls/0.23.49/source/src/crypto/ring/mod.rs) `src/crypto/ring/mod.rs` の `default_provider`)。今の時点で破れるという意味ではない。
+- `ring` の `default_provider` は、rustls 0.23.48 から非推奨になった。理由は「耐量子計算機暗号に対応していない」([rustls 0.23.49](https://docs.rs/crate/rustls/0.23.49/source/src/crypto/ring/mod.rs) `src/crypto/ring/mod.rs` の `default_provider`)。現時点で破れるという意味ではない。
 - このリポジトリの TLS は、管理 API とグローバル IP の問い合わせだけに使う。利用者の通信は、利用者自身の TLS が守る。そこで使い続ける。理由は `server/src/tls.rs` に書いた。
 
 ## 2. 確かめたこと

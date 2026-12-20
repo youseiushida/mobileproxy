@@ -6,7 +6,7 @@
   rotate   IP を 8 回変える。変更中のエラー応答
   crash    切っている最中に mpxd を強制終了し、スマホが元に戻るか
   unplug   切っている最中に adb サーバーを止め(USB の切断の代わり)、スマホが戻り、回線も復帰するか
-  limit    戻す指示が届かないまま上限の時間が過ぎたら、agent が自分で戻すか(agent を直接動かす)
+  limit    復帰の指示が届かないまま上限の時間が過ぎたら、agent が自分で回線を復帰させるか(agent を直接動かす)
   speed    10 MB を 3 回落とし、mpxd と agent のメモリを見る
   parallel 100 KB を 100 本同時に落とす
   churn    小さな要求を 100 本ずつ 12 回。agent のメモリと、開いているファイルの数が増え続けないか
@@ -213,7 +213,7 @@ def limit(_):
     agent.stdin.write(b'{"c":"cut","method":"airplane","limit_ms":5000}\n')
     agent.stdin.flush()
     sent, off, on = time.monotonic(), wait("radio_off"), wait("radio_on")
-    check("上限 5 秒で切ったまま放っておくと、自分で戻す", on is not None and 5 <= on - sent < 8, f"{off - sent:.1f} 秒後に切れ、{on - sent:.1f} 秒後に戻った")
+    check("上限 5 秒で復帰の指示が届かないと、自分で復帰させる", on is not None and 5 <= on - sent < 8, f"{off - sent:.1f} 秒後に切れ、{on - sent:.1f} 秒後に戻った")
     agent.stdin.close()
     agent.wait()
     events.until(lambda e: e.get("state") == "ready")  # mpxd の回線も一緒に切れている

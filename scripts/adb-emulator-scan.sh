@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # adb サーバーが 5555-5585 の待ち受けをエミュレータと誤認するか、
-# ADB_LOCAL_TRANSPORT_MAX_PORT=5554 で走査を止められるかを測る。
+# ADB_LOCAL_TRANSPORT_MAX_PORT=5554 で走査を止められるかを計測する。
 # 使い方: scripts/adb-emulator-scan.sh <adb のパス> <観測秒数>
 # 既存の adb サーバー(5037)には触れず、専用ポートを使い、終わったら止める。
 set -euo pipefail

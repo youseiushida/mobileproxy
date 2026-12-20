@@ -132,7 +132,7 @@ HTTP プロキシがエラーを返したときは、理由が `X-Mproxy-Error` 
 
 ```sh
 AUTH='Authorization: Bearer <api_token>'
-curl -H "$AUTH" http://127.0.0.1:8081/lines                                 # 状態と今の IP
+curl -H "$AUTH" http://127.0.0.1:8081/lines                                 # 状態と現在の IP
 curl -H "$AUTH" -X POST http://127.0.0.1:8081/lines/povo/rotate             # IP を変える
 curl -H "$AUTH" -X PUT -d false http://127.0.0.1:8081/lines/povo/enabled    # 無効にする(true で有効)
 curl -H "$AUTH" 'http://127.0.0.1:8081/events?after=0'                      # イベント一覧
@@ -146,7 +146,7 @@ curl -H "$AUTH" -N -H 'Accept: text/event-stream' http://127.0.0.1:8081/events  
 ## セキュリティ
 
 - **プロキシへの接続は暗号化されない。** サンプルの設定では、同じ PC からしか接続できない。ほかの PC から使う場合は、VPN など信頼できるネットワークの中だけで使い、インターネットに直接公開しないこと。
-- 管理 API をほかの PC から使う場合は、TLS の設定が必須。設定がないと起動しない。
+- 管理 API をほかの PC から使う場合は、TLS の設定が必須。設定がないと、mpxd は起動しない。
 - `credentials.toml` と `config.toml` は `.gitignore` に入れてある。
 - IP の確認には外部のサービスを使う。サンプルの設定では第三者のサービスを指定しているので、できれば自分で用意したものに変える。
 - USB デバッグを許可すると、PC からスマホの多くの機能を操作できるようになる。普段使いのスマホではなく、専用のスマホを使うことを勧める。

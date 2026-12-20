@@ -24,7 +24,7 @@ impl Ips {
         }
     }
 
-    /// 種類ごとに、変わったかどうか。IPv6 は回線に割り当てられる先頭 64 ビットで比べる。
+    /// 種類ごとに、変わったかどうか。IPv6 は回線に割り当てられる先頭 64 ビットで比較する。
     fn changes(&self, new: &Ips) -> impl Iterator<Item = bool> {
         let v4 = self.ipv4.zip(new.ipv4).map(|(a, b)| a != b);
         let v6 = self.ipv6.zip(new.ipv6).map(|(a, b)| a.segments()[..4] != b.segments()[..4]);
@@ -69,14 +69,14 @@ pub enum PhoneEvent {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PhoneCommand {
-    /// `limit` が過ぎても戻す指示が届かなければ、スマホが自分で戻す。
+    /// `limit` が過ぎても復帰の指示が届かなければ、スマホが自分で回線を復帰させる。
     Cut { method: Method, limit: Duration },
     Restore(Method),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
-    /// 今の段階の期限。
+    /// 現在の段階の期限。
     Step,
     /// 使用中の IP の再確認。
     Recheck,
@@ -372,7 +372,7 @@ impl Line {
                 let method = self.rotation.as_ref().map(|r| r.recipe.method);
                 self.finish(Outcome::Failed, Some("restore_timeout"));
                 self.enter(Phase::Waiting, Some("restore_timeout".into()));
-                // コマンドが届いていなかった場合に備え、もう一度戻す
+                // コマンドが届いていなかった場合に備え、もう一度復帰を指示する
                 self.out.extend(method.map(|m| Effect::Phone(PhoneCommand::Restore(m))));
             }
             Phase::Observing => self.start_observation(),
@@ -383,7 +383,7 @@ impl Line {
     fn cut(&mut self) {
         let Some(r) = &self.rotation else { return };
         let Recipe { method, hold } = r.recipe;
-        // 戻す指示は、遅くとも切れるのを待つ期限と切っておく時間の後に出る。そこから戻るまでの期限を足せば、ぶつからない
+        // 復帰の指示は、遅くとも切れるのを待つ期限と切っておく時間の後に出る。そこから戻るまでの期限を足せば、ぶつからない
         let limit = self.policy.cut + hold + self.policy.restore;
         self.out.push(Effect::Phone(PhoneCommand::Cut { method, limit }));
         self.enter(Phase::Cutting, None);
@@ -635,7 +635,7 @@ mod tests {
     }
 
     #[test]
-    fn 片方の種類だけの変化は成功と数えない() {
+    fn 片方の種類だけの変化は成功とみなさない() {
         let mut run = Run::ready(&[ZERO]);
         run.send(Event::Rotate { operation: 1 });
         run.phone(PhoneEvent::NetDown(1));
@@ -648,7 +648,7 @@ mod tests {
     }
 
     #[test]
-    fn 候補が尽きたら変わらなかったと報告し_使える状態に戻す() {
+    fn 候補が尽きたら変わらなかったと報告し_使える状態にする() {
         let mut run = Run::ready(&[ZERO]);
         run.send(Event::Rotate { operation: 1 });
         for net in 1..=2 {
@@ -662,7 +662,7 @@ mod tests {
     }
 
     #[test]
-    fn 切れなくても必ず戻す() {
+    fn 切れなくても必ず復帰させる() {
         let mut run = Run::ready(&[ZERO]);
         run.send(Event::Rotate { operation: 1 });
         run.expire(Slot::Step);
@@ -671,7 +671,7 @@ mod tests {
     }
 
     #[test]
-    fn 戻らなければ失敗とし_もう一度戻して待ち続ける() {
+    fn 戻らなければ失敗とし_もう一度復帰を指示して待ち続ける() {
         let mut run = Run::ready(&[ZERO]);
         run.send(Event::Rotate { operation: 1 });
         run.phone(PhoneEvent::NetDown(1));
@@ -694,7 +694,7 @@ mod tests {
         run.expire(Slot::Step);
         assert_eq!(run.commands(), [Cut(Data), Restore(Data)]);
         let limit = Duration::from_secs(2 + 60 + 3);
-        assert!(run.effects.contains(&Phone(PhoneCommand::Cut { method: Data, limit })), "切っておく時間より先に、スマホが戻さない");
+        assert!(run.effects.contains(&Phone(PhoneCommand::Cut { method: Data, limit })), "切っておく時間より先に、スマホが復帰させない");
     }
 
     #[test]
@@ -711,7 +711,7 @@ mod tests {
     }
 
     #[test]
-    fn 切れたまま現れた端末は_まず戻す() {
+    fn 切れたまま現れた端末は_まず復帰させる() {
         let mut run = Run::new(&[ZERO]);
         run.phone(PhoneEvent::Up { cut: vec![Airplane], sim: "44051".into() });
         assert_eq!(run.commands(), [Restore(Airplane)]);
@@ -791,7 +791,7 @@ mod tests {
                 }
                 for effect in run.line.handle(event) {
                     match effect {
-                        Phone(PhoneCommand::Cut { method: m, .. }) => { assert_eq!(cut, None, "戻す前に次を切らない"); cut = Some(m) }
+                        Phone(PhoneCommand::Cut { method: m, .. }) => { assert_eq!(cut, None, "復帰させる前に次を切らない"); cut = Some(m) }
                         Phone(PhoneCommand::Restore(_)) => cut = None,
                         Arm { slot: Slot::Step, token: t, .. } => step = t,
                         Observe { token: t } => token = t,

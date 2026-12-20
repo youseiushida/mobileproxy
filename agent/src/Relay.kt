@@ -210,7 +210,7 @@ class Relay(
 
         private fun finishConnect() = tryConnect()
 
-        /** 利用者側から読み足す。読めなければ false。 */
+        /** 利用者側から追加で読み込む。読めなければ false。 */
         private fun fill(): Boolean {
             up.compact()
             val n = try { Os.read(lfd, up) } catch (e: ErrnoException) { if (e.errno != EAGAIN) throw e; -1 } finally { up.flip() }

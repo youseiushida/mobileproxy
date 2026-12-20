@@ -1,4 +1,4 @@
-//! Android の実装。adb で agent を送り、shell 権限で動かす。アプリのインストールは要らない。
+//! Android の実装。adb で agent を送り、shell 権限で動かす。アプリのインストールは不要。
 
 use super::adb::{Adb, Devices};
 use super::{BoxFuture, Phone};
@@ -88,7 +88,7 @@ impl Android {
         // 前の agent が終わりかけていてもぶつからないように、毎回違う名前にする
         let socket = format!("mproxy-{}-{}", std::process::id(), clock::unix_ms());
         // 接続が切れると、OS は HUP(adb の exec: は疑似端末なので)と PIPE(報告を書こうとしたとき)で agent を終わらせる。
-        // どちらも無視させ、入力の終わりに自分で気づいて、切った回線を戻してから終わるようにする
+        // どちらも無視させ、入力の終わりに自分で気づいて、切った回線を復帰させてから終わるようにする
         let command = format!("exec:trap '' HUP PIPE; CLASSPATH={REMOTE} exec app_process / mproxy.MainKt {socket} 2>&1");
         let (read, mut write) = self.adb.service(&self.serial, &command).await?.into_split();
         let mut read = BufReader::new(read);

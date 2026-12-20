@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 機内モード(airplane)かモバイルデータ(data)を何秒切れば IP が変わるかを測る。idle は切らずに待つだけの対照。その間も adb が切れないかも分かる(切れたら出力が途中で終わる)。
+# 機内モード(airplane)かモバイルデータ(data)を何秒切れば IP が変わるかを計測する。idle は切らずに待つだけの対照。その間も adb が切れないかも分かる(切れたら出力が途中で終わる)。
 # 使い方: scripts/android-rotation-hold.sh <adb のパス> <Android SDK のパス> <端末のシリアル> <airplane|data|idle> <切っておく秒数>...
 # モバイル回線(airplane では Wi-Fi も)が繰り返し切れる。途中で adb が切れても、端末側の監視が元に戻す。
 # シリアルと IP アドレスは記録しない。

@@ -36,5 +36,5 @@ Android のコードも、回線の再接続・プロキシの中継も無い。
 |---|---|
 | [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy) `3d624f8`（Apache-2.0） | **最も近いベース。** APK を入れず `app_process` で shell 権限の JVM プロセスを起動する（`doc/develop.md` 65-116 行）。shell としてシステム API を呼ぶ方法は `FakeContext.java`・`Workarounds.java` |
 | [Genymobile/gnirehtet](https://github.com/Genymobile/gnirehtet) `1eb2e58`（Apache-2.0） | adb 越しの Rust の中継（`relay-rust/`）。向きは逆（端末が PC の回線を使う）。mio 0.6 など依存が古い |
-| [nth-zik/cb-pro-proxy](https://github.com/nth-zik/cb-pro-proxy) `7c06064`（MIT） | 端末をプロキシに「つなぐ」側。固定の待ち時間が多い（`VPNConnectionService.kt` 331・617-627 行など） |
+| [nth-zik/cb-pro-proxy](https://github.com/nth-zik/cb-pro-proxy) `7c06064`（MIT） | 端末をプロキシに「つなぐ」側。固定の待機時間が多い（`VPNConnectionService.kt` 331・617-627 行など） |
 | [proxidize/proxidize-android](https://github.com/proxidize/proxidize-android) `54c6e0a` | 商用利用不可。中継の本体が `app/libs/connlib.aar`（ビルド済み）で、使わない |

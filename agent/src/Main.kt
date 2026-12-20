@@ -20,7 +20,7 @@ import kotlin.system.exitProcess
 
 /**
  * スマホ側の常駐。判断はせず、OS の通知を標準出力へ 1 行 1 件の JSON で報告し、標準入力の指示に従う。
- * 標準入力が閉じたら(mpxd が落ちた、USB が抜けた)、切った回線を戻して終わる。
+ * 標準入力が閉じたら(mpxd が落ちた、USB が抜けた)、切った回線を復帰させて終わる。
  * 閉じたことが伝わらない場合に備え、切る指示には上限の時間が付く。過ぎたら自分で戻す。
  * 引数: <待ち受ける抽象ソケットの名前>
  */
@@ -45,7 +45,7 @@ private class Agent(context: Context, socketName: String) {
     private val input = StringBuilder()
 
     private val relay = Relay(looper.queue, handler, socketName, { current }, { net, why ->
-        // 通知なしに利用権を取り上げる端末がある。失ったものとして扱い、要求し直す
+        // 通知なしに利用権を取り上げる端末がある。失ったものとして扱い、再要求する
         report("log", "message" to "bind failed: $why")
         if (current == net) { lost(net); request() }
     })
@@ -170,7 +170,7 @@ fun main(args: Array<String>) {
         agent.start()
         Looper.loop()
     } catch (e: Throwable) {
-        // 想定外の失敗では続けず、切った回線を戻して終わる。mpxd が起動し直す
+        // 想定外の失敗では続けず、切った回線を復帰させて終わる。mpxd が起動し直す
         ignoring { report("log", "message" to e.stackTraceToString()) }
     }
     agent.shutdown(1)
