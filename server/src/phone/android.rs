@@ -1,7 +1,7 @@
 //! Android の実装。adb で agent を送り、shell 権限で動かす。アプリのインストールは不要。
 
 use super::adb::{Adb, Devices};
-use super::{BoxFuture, Phone};
+use super::{BoxFuture, Order, Phone, Signal, Sim, SimId};
 use crate::clock;
 use crate::line::machine::{NetId, PhoneCommand, PhoneEvent};
 use crate::line::tuner::Method;
@@ -16,21 +16,21 @@ use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, watch};
 
-const PROTOCOL: u32 = 1;
-const REMOTE: &str = "/data/local/tmp/mproxy-agent.jar";
+const PROTOCOL: u32 = 2;
+pub const REMOTE: &str = "/data/local/tmp/mproxy-agent.jar";
 /// agent の 1 行の長さの上限。
 const LINE_LIMIT: u64 = 64 * 1024;
 
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 enum Report {
-    Hello { protocol: u32, cut: Vec<Method>, sim: String },
-    NetUp { net: NetId },
+    Hello { protocol: u32, cut: Vec<Method>, sims: Vec<Sim>, data_sim: Option<SimId> },
+    NetUp { net: NetId, sim: Option<SimId> },
     NetDown { net: NetId },
     NetChanged { net: NetId },
     RadioOff,
     RadioOn,
-    CommandFailed { method: Method, message: String },
+    CommandFailed { message: String },
     Log { message: String },
 }
 
@@ -53,13 +53,13 @@ impl Android {
         Self { name, serial, adb, devices, agent, start, retry, socket: RwLock::new(None) }
     }
 
-    async fn supervise(&self, mut commands: mpsc::Receiver<PhoneCommand>, events: mpsc::Sender<PhoneEvent>) {
+    async fn supervise(&self, mut commands: mpsc::Receiver<Order>, events: mpsc::Sender<Signal>) {
         let mut devices = self.devices.clone();
         loop {
             let state = devices.borrow_and_update().get(&self.serial).cloned();
             if state.as_deref() != Some("device") {
                 let reason = format!("usb_{}", state.as_deref().unwrap_or("absent"));
-                if events.send(PhoneEvent::Down { reason }).await.is_err() || devices.changed().await.is_err() {
+                if events.send(Signal::Down { reason }).await.is_err() || devices.changed().await.is_err() {
                     return;
                 }
                 continue;
@@ -71,7 +71,7 @@ impl Android {
             };
             self.set_socket(None);
             log(&format!("{}: agent ended: {ended}", self.name));
-            if events.send(PhoneEvent::Down { reason: "agent_ended".into() }).await.is_err() {
+            if events.send(Signal::Down { reason: "agent_ended".into() }).await.is_err() {
                 return;
             }
             clock::sleep(self.retry).await;
@@ -83,7 +83,7 @@ impl Android {
     }
 
     /// agent を 1 回動かす。戻り値は終わった理由。
-    async fn session(&self, commands: &mut mpsc::Receiver<PhoneCommand>, events: &mpsc::Sender<PhoneEvent>) -> io::Result<String> {
+    async fn session(&self, commands: &mut mpsc::Receiver<Order>, events: &mpsc::Sender<Signal>) -> io::Result<String> {
         self.adb.push(&self.serial, &self.agent, REMOTE).await?;
         // 前の agent が終わりかけていてもぶつからないように、毎回違う名前にする
         let socket = format!("mproxy-{}-{}", std::process::id(), clock::unix_ms());
@@ -97,7 +97,7 @@ impl Android {
         let hello = clock::within(self.start, async {
             loop {
                 match self.next(&mut read).await? {
-                    Some(Report::Hello { protocol: PROTOCOL, cut, sim }) => return Ok(PhoneEvent::Up { cut, sim }),
+                    Some(Report::Hello { protocol: PROTOCOL, cut, sims, data_sim }) => return Ok(Signal::Up { cut, sims, data_sim }),
                     Some(Report::Hello { protocol, .. }) => return Err(io::Error::other(format!("protocol {protocol} != {PROTOCOL}"))),
                     Some(Report::Log { message }) => log(&format!("{}: {message}", self.name)),
                     Some(_) => {}
@@ -113,12 +113,12 @@ impl Android {
         let mut lines = std::pin::pin!(async {
             while let Some(report) = self.next(&mut read).await? {
                 let event = match report {
-                    Report::NetUp { net } => PhoneEvent::NetUp(net),
-                    Report::NetDown { net } => PhoneEvent::NetDown(net),
-                    Report::NetChanged { net } => PhoneEvent::NetChanged(net),
-                    Report::RadioOff => PhoneEvent::RadioOff,
-                    Report::RadioOn => PhoneEvent::RadioOn,
-                    Report::CommandFailed { method, message } => PhoneEvent::CommandFailed { message: format!("{method:?}: {message}") },
+                    Report::NetUp { net, sim } => Signal::NetUp { net, sim },
+                    Report::NetDown { net } => Signal::Line(PhoneEvent::NetDown(net)),
+                    Report::NetChanged { net } => Signal::Line(PhoneEvent::NetChanged(net)),
+                    Report::RadioOff => Signal::Line(PhoneEvent::RadioOff),
+                    Report::RadioOn => Signal::Line(PhoneEvent::RadioOn),
+                    Report::CommandFailed { message } => Signal::Line(PhoneEvent::CommandFailed { message }),
                     Report::Log { message } => {
                         log(&format!("{}: {message}", self.name));
                         continue;
@@ -134,8 +134,11 @@ impl Android {
                 end = &mut lines => return end,
                 command = commands.recv() => {
                     let line = match command {
-                        Some(PhoneCommand::Cut { method, limit }) => json!({ "c": "cut", "method": method, "limit_ms": limit.as_millis() as u64 }),
-                        Some(PhoneCommand::Restore(method)) => json!({ "c": "restore", "method": method }),
+                        Some(Order::Line(PhoneCommand::Cut { method, limit })) => json!({ "c": "cut", "method": method, "limit_ms": limit.as_millis() as u64 }),
+                        Some(Order::Line(PhoneCommand::Restore(method))) => json!({ "c": "restore", "method": method }),
+                        Some(Order::Select(sim)) => json!({ "c": "select", "sim": sim }),
+                        // 回線からの切り替えの依頼は hub が処理するので、スマホへは届かない
+                        Some(Order::Line(PhoneCommand::Select)) => continue,
                         None => return Ok("stopped".into()),
                     };
                     write.write_all(format!("{line}\n").as_bytes()).await?;
@@ -162,7 +165,7 @@ impl Android {
 }
 
 impl Phone for Android {
-    fn run<'a>(&'a self, commands: mpsc::Receiver<PhoneCommand>, events: mpsc::Sender<PhoneEvent>) -> BoxFuture<'a, ()> {
+    fn run<'a>(&'a self, commands: mpsc::Receiver<Order>, events: mpsc::Sender<Signal>) -> BoxFuture<'a, ()> {
         Box::pin(self.supervise(commands, events))
     }
 

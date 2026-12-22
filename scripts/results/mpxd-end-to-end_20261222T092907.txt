@@ -1,0 +1,21 @@
+2026-12-22T09:29:07+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=au, / LTE,IWLAN / wifi_on=1
+SIM: test=au(有効)、test2=povo(無効)
+サーバー: Windows 10
+合格  起動  1.1 秒で ready
+--- switch
+合格  拒否する: 待機中の回線  502 line_standby
+合格  今使っている回線への切り替えは、何もしない
+合格  1 回目: test2 へ  6.943 秒
+合格  切り替えた先の回線でも IP を変えられる  10.897 秒  changed  data/0s=unchanged airplane/0s=changed
+合格  2 回目: test へ  5.022 秒
+合格  3 回目: test2 へ  1.78 秒
+合格  4 回目: test へ  3.878 秒
+合格  5 回目: test2 へ  3.891 秒
+合格  6 回目: test へ  3.942 秒
+      切り替えの時間(秒): [6.943, 5.022, 1.78, 3.878, 3.891, 3.942]
+      test2: IPv4 は 2 種類、IPv6 は 2 種類 / 3 回
+      test: IPv4 は 1 種類、IPv6 は 1 種類 / 3 回
+--- 終了
+合格  終了後: agent が残らず、スマホは元の設定  1.2 秒
+失敗 0 件

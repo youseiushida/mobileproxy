@@ -1,0 +1,70 @@
+2026-12-22T09:01:08+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=au,povo / LTE,LTE / wifi_on=1 / mobile_data_always_on=1
+rounds=3 元のデータ用 SIM=sub2 mobile_data1=0,mobile_data2=1
+     50 ms  sub2 slot=0 name=au carrier_id=1581 embedded=true
+     61 ms  sub1 slot=1 name=povo carrier_id=2514 embedded=true
+    226 ms  start default_data_sub=2 mobile_data2=1 mobile_data1=0
+    244 ms  any onAvailable net=476
+    244 ms  any network net=476 sub=2
+    246 ms  any validated net=476 sub=2
+    830 ms  egress any(sub2) v4=ip#1(v4,global)/pfx#1 local=ip#2(v4,private)
+   1139 ms  egress any(sub2) v6=ip#3(v6,global)/pfx#2 local=ip#3(v6,global)
+   1352 ms  == 同時に使えるか: そのまま / default_data_sub=2 mobile_data2=1 mobile_data1=0
+   1365 ms  sub2 onAvailable net=476
+   1367 ms  sub2 network net=476 sub=2
+   1367 ms  sub2 validated net=476 sub=2
+   1368 ms  RESULT 同時 そのまま sub2: 得た (15ms)
+  16376 ms  sub1 onUnavailable
+  16380 ms  RESULT 同時 そのまま sub1: 得られない(onUnavailable) (15027ms)
+  16762 ms  egress sub2 v4=ip#4(v4,global)/pfx#1 local=ip#2(v4,private)
+  17047 ms  egress sub2 v6=ip#3(v6,global)/pfx#2 local=ip#3(v6,global)
+  17272 ms  == 切り替え 1 (data_on): sub2 から sub1(povo) へ / default_data_sub=2 mobile_data2=1 mobile_data1=0
+  17534 ms  any onLost net=476 sub=2
+  17658 ms  any onAvailable net=477
+  17659 ms  any network net=477 sub=1
+  21007 ms  any validated net=477 sub=1
+  21930 ms  SWITCH 1 data_on to=povo lost=262ms up=385ms validated=3734ms egress_done=4398ms v4=ip#5(v4,global)/pfx#3 local=ip#6(v4,private) v6=ip#7(v6,global)/pfx#2 local=ip#7(v6,global) / default_data_sub=1 mobile_data2=0 mobile_data1=1
+  22136 ms  == 同時に使えるか: データ用を入れ替えた後 / default_data_sub=1 mobile_data2=0 mobile_data1=1
+  22159 ms  sub1 onAvailable net=477
+  22160 ms  sub1 network net=477 sub=1
+  22161 ms  sub1 validated net=477 sub=1
+  37153 ms  sub2 onUnavailable
+  37154 ms  RESULT 同時 データ用を入れ替えた後 sub2: 得られない(onUnavailable) (15017ms)
+  37155 ms  RESULT 同時 データ用を入れ替えた後 sub1: 得た (15018ms)
+  37519 ms  egress sub1 v4=ip#5(v4,global)/pfx#3 local=ip#6(v4,private)
+  37816 ms  egress sub1 v6=ip#7(v6,global)/pfx#2 local=ip#7(v6,global)
+  38028 ms  == 切り替え 2 (default): sub1 から sub2(au) へ / default_data_sub=1 mobile_data2=0 mobile_data1=1
+  38211 ms  any onLost net=477 sub=1
+  58295 ms  default だけでは 20 秒待っても来ない。データもオンにする / default_data_sub=2 mobile_data2=0 mobile_data1=0
+  58480 ms  any onAvailable net=478
+  58491 ms  any network net=478 sub=2
+  59214 ms  any validated net=478 sub=2
+  60031 ms  SWITCH 2 default+data_on to=au lost=185ms up=20462ms validated=21191ms egress_done=21752ms v4=ip#8(v4,global)/pfx#1 local=ip#2(v4,private) v6=ip#3(v6,global)/pfx#2 local=ip#3(v6,global) / default_data_sub=2 mobile_data2=1 mobile_data1=0
+  60236 ms  == 切り替え 3 (data_on): sub2 から sub1(povo) へ / default_data_sub=2 mobile_data2=1 mobile_data1=0
+  60569 ms  any onLost net=478 sub=2
+  60753 ms  any onAvailable net=479
+  60767 ms  any network net=479 sub=1
+  64253 ms  any validated net=479 sub=1
+  65138 ms  SWITCH 3 data_on to=povo lost=333ms up=531ms validated=4017ms egress_done=4681ms v4=ip#9(v4,global)/pfx#3 local=ip#6(v4,private) v6=ip#7(v6,global)/pfx#2 local=ip#7(v6,global) / default_data_sub=1 mobile_data2=0 mobile_data1=1
+  65341 ms  == 切り替え 4 (default): sub1 から sub2(au) へ / default_data_sub=1 mobile_data2=0 mobile_data1=1
+  65572 ms  any onLost net=479 sub=1
+  85603 ms  default だけでは 20 秒待っても来ない。データもオンにする / default_data_sub=2 mobile_data2=0 mobile_data1=0
+  85848 ms  any onAvailable net=480
+  85849 ms  any network net=480 sub=2
+  86511 ms  any validated net=480 sub=2
+  87393 ms  SWITCH 4 default+data_on to=au lost=230ms up=20506ms validated=21172ms egress_done=21834ms v4=ip#8(v4,global)/pfx#1 local=ip#2(v4,private) v6=ip#3(v6,global)/pfx#2 local=ip#3(v6,global) / default_data_sub=2 mobile_data2=1 mobile_data1=0
+  87604 ms  == 切り替え 5 (data_on): sub2 から sub1(povo) へ / default_data_sub=2 mobile_data2=1 mobile_data1=0
+  87836 ms  any onLost net=480 sub=2
+  87969 ms  any onAvailable net=481
+  87969 ms  any network net=481 sub=1
+  91309 ms  any validated net=481 sub=1
+  92229 ms  SWITCH 5 data_on to=povo lost=234ms up=365ms validated=3705ms egress_done=4407ms v4=ip#9(v4,global)/pfx#3 local=ip#6(v4,private) v6=ip#7(v6,global)/pfx#2 local=ip#7(v6,global) / default_data_sub=1 mobile_data2=0 mobile_data1=1
+  92434 ms  == 切り替え 6 (default): sub1 から sub2(au) へ / default_data_sub=1 mobile_data2=0 mobile_data1=1
+  92633 ms  any onLost net=481 sub=1
+ 112655 ms  default だけでは 20 秒待っても来ない。データもオンにする / default_data_sub=2 mobile_data2=0 mobile_data1=0
+ 112897 ms  any onAvailable net=482
+ 112900 ms  any network net=482 sub=2
+ 113561 ms  any validated net=482 sub=2
+ 114397 ms  SWITCH 6 default+data_on to=au lost=199ms up=20466ms validated=21127ms egress_done=21767ms v4=ip#8(v4,global)/pfx#1 local=ip#2(v4,private) v6=ip#3(v6,global)/pfx#2 local=ip#3(v6,global) / default_data_sub=2 mobile_data2=1 mobile_data1=0
+ 114407 ms  restored default_data_sub=2 mobile_data1=0,mobile_data2=1
+終了後: データ用 SIM=sub2 mobile_data1=0,mobile_data2=1 airplane=disabled

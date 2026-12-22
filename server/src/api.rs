@@ -2,9 +2,9 @@
 
 use crate::clock;
 use crate::events::{EventLog, Page};
-use crate::fleet::{Fleet, Rotate};
+use crate::fleet::{Activate, Fleet, Rotate};
 use crate::http::{Head, read_head, reason};
-use crate::line::machine::RotateReply;
+use crate::line::machine::{ActivateReply, RotateReply};
 use crate::proxy::auth::same_secret;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -80,6 +80,15 @@ impl Api {
                 Some(Rotate::Reply(RotateReply::NotReady)) => (409, error("line_not_ready")),
                 Some(Rotate::TooFewReady) => (409, error("too_few_ready")),
             },
+            ("POST", ["lines", id, "activate"]) => match self.fleet.activate(id).await {
+                None => unknown_line(),
+                Some(Activate::Reply(ActivateReply::Accepted(n))) => (202, json!({ "operation": n, "joined": false })),
+                Some(Activate::Reply(ActivateReply::Joined(n))) => (202, json!({ "operation": n, "joined": true })),
+                Some(Activate::Reply(ActivateReply::Active)) => (200, json!({ "active": true })),
+                Some(Activate::Reply(ActivateReply::NotReady)) => (409, error("line_not_ready")),
+                Some(Activate::TooFewReady) => (409, error("too_few_ready")),
+                Some(Activate::PhoneBusy) => (409, error("phone_busy")),
+            },
             ("PUT", ["lines", id, "enabled"]) => match (self.fleet.line(id), serde_json::from_slice::<bool>(body)) {
                 (None, _) => unknown_line(),
                 (_, Err(_)) => (400, error("body_must_be_true_or_false")),
@@ -88,7 +97,7 @@ impl Api {
                     (200, json!(line.view()))
                 }
             },
-            (_, ["lines"] | ["lines", _] | ["lines", _, "rotate" | "enabled"] | ["events"]) => (405, error("method_not_allowed")),
+            (_, ["lines"] | ["lines", _] | ["lines", _, "rotate" | "activate" | "enabled"] | ["events"]) => (405, error("method_not_allowed")),
             _ => (404, error("not_found")),
         }
     }

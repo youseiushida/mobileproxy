@@ -1,0 +1,32 @@
+2026-12-22T09:27:54+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=au,povo / LTE,LTE / wifi_on=1
+SIM: test=au(有効)、test2=povo(有効)
+サーバー: Windows 10
+合格  起動  1.3 秒で ready
+--- basic
+合格  IPv4 と IPv6 を確かめられている
+合格  HTTP の CONNECT: 出口が管理 API が返す IP と同じで、自宅の IP ではない
+合格  SOCKS5(名前はスマホ側で解決): 出口が管理 API が返す IP と同じで、自宅の IP ではない
+合格  通常の HTTP リクエスト: 出口が管理 API が返す IP と同じで、自宅の IP ではない
+合格  拒否する: パスワード違い  407 authentication_required
+合格  拒否する: 存在しない回線  502 unknown_line
+合格  拒否する: スマホ自身への接続  403 destination_denied
+合格  拒否する: スマホの内部ネットワークへの接続  403 destination_denied
+合格  拒否する: 存在しないホスト名  502 dns_failed
+合格  拒否する: 無効にした回線
+--- switch
+合格  拒否する: 待機中の回線  502 line_standby
+合格  今使っている回線への切り替えは、何もしない
+合格  1 回目: test2 へ  3.766 秒
+合格  切り替えた先の回線でも IP を変えられる  11.939 秒  changed  data/0s=unchanged airplane/0s=changed
+合格  2 回目: test へ  4.632 秒
+合格  3 回目: test2 へ  1.346 秒
+合格  4 回目: test へ  3.764 秒
+合格  5 回目: test2 へ  3.726 秒
+合格  6 回目: test へ  4.128 秒
+      切り替えの時間(秒): [3.766, 4.632, 1.346, 3.764, 3.726, 4.128]
+      test2: IPv4 は 2 種類、IPv6 は 2 種類 / 3 回
+      test: IPv4 は 1 種類、IPv6 は 1 種類 / 3 回
+--- 終了
+合格  終了後: agent が残らず、スマホは元の設定  1.3 秒
+失敗 0 件

@@ -6,14 +6,15 @@ use crate::line::actor::{LineSpec, spawn};
 use crate::line::machine::{Ips, PhoneCommand, PhoneEvent, Policy};
 use crate::line::tuner::{Method, ladder};
 use crate::observer::IpObserver;
-use crate::phone::{BoxFuture, Phone};
+use crate::phone::hub::{self, Member};
+use crate::phone::{BoxFuture, Order, Phone, Signal, Sim, SimId};
 use crate::proxy::{Proxy, auth::Users};
 use crate::relay::{Family, OpenError, Target, Tunnel};
 use crate::{accept, api::Api, config::Protocol, store::Store};
 use serde_json::Value;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -23,29 +24,48 @@ const LONG: Duration = Duration::from_secs(30);
 const PASSWORD: &str = "alice-password-1";
 const TOKEN: &str = "token-token-token";
 
-/// 機内モードで切ったときだけ IP が変わるスマホ。つなぐと、まず自分の IP を送り、後は届いたものを返す。
-struct FakePhone(AtomicU8);
+/// 機内モードで切ったときだけ IP が変わるスマホ。SIM が 2 つあり、IP は SIM ごとに違う。
+/// つなぐと、まず自分の IP を送り、後は届いたものを返す。
+struct FakePhone {
+    ip: AtomicU8,
+    sim: AtomicU32,
+}
+
+impl FakePhone {
+    fn new(ip: u8) -> Self {
+        Self { ip: AtomicU8::new(ip), sim: AtomicU32::new(1) }
+    }
+}
 
 impl Phone for FakePhone {
-    fn run<'a>(&'a self, mut commands: mpsc::Receiver<PhoneCommand>, events: mpsc::Sender<PhoneEvent>) -> BoxFuture<'a, ()> {
+    fn run<'a>(&'a self, mut orders: mpsc::Receiver<Order>, signals: mpsc::Sender<Signal>) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             let mut net = 1;
-            let mut next = vec![PhoneEvent::Up { cut: vec![], sim: "00101".into() }, PhoneEvent::NetUp(net)];
+            let sims = [1, 2].map(|id| Sim { id, name: String::new(), carrier: id.into(), embedded: true, active: id == 1 }).to_vec();
+            let mut next = vec![Signal::Up { cut: vec![], sims, data_sim: Some(1) }, Signal::NetUp { net, sim: Some(1) }];
             loop {
                 for e in next.drain(..) {
-                    let _ = events.send(e).await;
+                    let _ = signals.send(e).await;
                 }
-                next = match commands.recv().await {
+                let sim = self.sim.load(Ordering::SeqCst);
+                next = match orders.recv().await {
                     None => return,
-                    Some(PhoneCommand::Cut { method: Method::Data, .. }) => vec![PhoneEvent::NetDown(net)],
-                    Some(PhoneCommand::Cut { method: Method::Airplane, .. }) => {
-                        self.0.fetch_add(1, Ordering::SeqCst);
-                        vec![PhoneEvent::NetDown(net), PhoneEvent::RadioOff]
-                    }
-                    Some(PhoneCommand::Restore(_)) => {
+                    Some(Order::Select(to)) if to == sim => vec![],
+                    Some(Order::Select(to)) => {
+                        self.sim.store(to, Ordering::SeqCst);
                         net += 1;
-                        vec![PhoneEvent::RadioOn, PhoneEvent::NetUp(net)]
+                        vec![Signal::Line(PhoneEvent::NetDown(net - 1)), Signal::NetUp { net, sim: Some(to) }]
                     }
+                    Some(Order::Line(PhoneCommand::Cut { method: Method::Data, .. })) => vec![Signal::Line(PhoneEvent::NetDown(net))],
+                    Some(Order::Line(PhoneCommand::Cut { method: Method::Airplane, .. })) => {
+                        self.ip.fetch_add(1, Ordering::SeqCst);
+                        vec![Signal::Line(PhoneEvent::NetDown(net)), Signal::Line(PhoneEvent::RadioOff)]
+                    }
+                    Some(Order::Line(PhoneCommand::Restore(_))) => {
+                        net += 1;
+                        vec![Signal::Line(PhoneEvent::RadioOn), Signal::NetUp { net, sim: Some(sim) }]
+                    }
+                    Some(Order::Line(PhoneCommand::Select)) => vec![],
                 };
             }
         })
@@ -53,7 +73,8 @@ impl Phone for FakePhone {
 
     fn open<'a>(&'a self, target: &'a Target, families: &'a [Family]) -> BoxFuture<'a, Result<Tunnel, OpenError>> {
         let refused = u8::from(target.host() == "refused.test") * 3;
-        let ip = Ipv4Addr::new(203, 0, 113, self.0.load(Ordering::SeqCst)).to_string();
+        let last = self.ip.load(Ordering::SeqCst) + 50 * (self.sim.load(Ordering::SeqCst) as u8 - 1);
+        let ip = Ipv4Addr::new(203, 0, 113, last).to_string();
         Box::pin(async move {
             let (near, mut far) = tokio::io::duplex(64 * 1024);
             tokio::spawn(async move {
@@ -101,7 +122,14 @@ impl Drop for Dir {
     }
 }
 
+/// 回線ごとに別のスマホを使う。
 async fn start(lines: &[&str], min_ready: usize) -> Server {
+    let lines: Vec<_> = lines.iter().enumerate().map(|(i, id)| (*id, i, 1)).collect();
+    start_on(&lines, min_ready).await
+}
+
+/// `lines` は (回線、スマホの番号、SIM)。同じスマホの回線は、最初の 1 つだけが使える状態で始まる。
+async fn start_on(lines: &[(&str, usize, SimId)], min_ready: usize) -> Server {
     static COUNT: AtomicU8 = AtomicU8::new(0);
     let name = format!("mpxd-test-{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::SeqCst));
     let dir = Dir(std::env::temp_dir().join(name));
@@ -114,21 +142,37 @@ async fn start(lines: &[&str], min_ready: usize) -> Server {
         drain: Duration::ZERO,
         cut: LONG,
         restore: LONG,
+        select: LONG,
         observe_retry: LONG,
         recheck: LONG,
     };
-    let handles = lines.iter().enumerate().map(|(i, id)| {
-        let spec = LineSpec {
-            id: id.to_string(),
-            phone: Arc::new(FakePhone(AtomicU8::new(100 * i as u8 + 1))),
-            families: vec![Family::Ipv4],
-            max_connections: 4,
-            connect: LONG,
-            policy: policy.clone(),
-        };
-        (id.to_string(), spawn(spec, Arc::new(FakeObserver), events.clone(), store.clone()))
-    });
-    let fleet = Arc::new(Fleet::new(handles.collect(), min_ready, 1));
+    let mut handles = std::collections::BTreeMap::new();
+    for phone_number in 0..lines.len() {
+        let phone: Arc<dyn Phone> = Arc::new(FakePhone::new(100 * phone_number as u8 + 1));
+        let mut members = Vec::new();
+        for (id, _, sim) in lines.iter().filter(|l| l.1 == phone_number) {
+            let (commands, command_rx) = mpsc::channel(64);
+            let (event_tx, line_events) = mpsc::channel(64);
+            members.push(Member { line: id.to_string(), sim: *sim, events: event_tx, commands: command_rx });
+            let spec = LineSpec {
+                id: id.to_string(),
+                phone_id: format!("phone{phone_number}"),
+                sim: *sim,
+                phone: phone.clone(),
+                commands,
+                events: line_events,
+                families: vec![Family::Ipv4],
+                max_connections: 4,
+                connect: LONG,
+                policy: policy.clone(),
+            };
+            handles.insert(id.to_string(), spawn(spec, Arc::new(FakeObserver), events.clone(), store.clone()));
+        }
+        if !members.is_empty() {
+            hub::spawn(format!("phone{phone_number}"), phone, members, store.clone());
+        }
+    }
+    let fleet = Arc::new(Fleet::new(handles, min_ready, 1));
     let api = Arc::new(Api { fleet: fleet.clone(), events, token: TOKEN.into(), handshake: LONG, tls: None });
     let users = Users([("alice".to_string(), PASSWORD.to_string())].into());
     let proxy = Arc::new(Proxy { fleet, users, handshake: LONG, idle: LONG });
@@ -143,8 +187,9 @@ async fn start(lines: &[&str], min_ready: usize) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let server = Server { http: bound[0], socks: bound[1], api: listener.local_addr().unwrap(), _dir: dir };
     tokio::spawn(accept::serve(listener, 16, LONG, move |c| api.clone().handle(c)));
-    for id in lines {
-        server.wait(|e| e["line"] == **id && e["state"] == "ready").await;
+    for (i, (id, phone, _)) in lines.iter().enumerate() {
+        let first = lines.iter().position(|l| l.1 == *phone) == Some(i);
+        server.wait(|e| e["line"] == **id && e["state"] == if first { "ready" } else { "standby" }).await;
     }
     server
 }
@@ -271,6 +316,46 @@ async fn ipを変え_成功した方法を記憶し_使用中の接続は異常�
     server.wait(|e| e["state"] == "ready" && e["id"].as_u64() > changed["id"].as_u64()).await;
     let (_, view) = server.api("GET", "/lines/a", "").await;
     assert_eq!((&view["state"], &view["ip"]["ipv4"], &view["learned"]["method"]), (&"ready".into(), &"203.0.113.2".into(), &"airplane".into()));
+}
+
+#[tokio::test]
+async fn 同じスマホの回線は_指示で切り替える() {
+    let server = start_on(&[("a", 0, 1), ("b", 0, 2)], 0).await;
+    let (head, _) = server.connect(ALICE_B, "example.com:443").await;
+    assert!(head.starts_with("HTTP/1.1 502 ") && head.contains("X-Mproxy-Error: line_standby\r\n"), "{head}");
+    assert_eq!(server.api("POST", "/lines/b/rotate", "").await.1["error"], "line_not_ready");
+    assert_eq!(server.api("POST", "/lines/a/activate", "").await, (200, serde_json::json!({ "active": true })));
+    let (_, mut s) = server.connect(ALICE_A, "example.com:443").await;
+    assert_eq!(line(&mut s).await, "203.0.113.1");
+
+    let (status, answer) = server.api("POST", "/lines/b/activate", "").await;
+    assert_eq!((status, &answer["joined"]), (202, &Value::Bool(false)));
+    let end = server.wait(|e| e["type"] == "activation_finished").await;
+    assert_eq!((&end["line"], &end["operation"], &end["result"]), (&"b".into(), &answer["operation"], &"activated".into()));
+    assert_eq!(line(&mut s).await, "hello");
+    assert_eq!(s.read_u8().await.unwrap_err().kind(), std::io::ErrorKind::ConnectionReset, "前の回線の接続は切れる");
+
+    let (_, views) = server.api("GET", "/lines", "").await;
+    let state = |id: &str| views["lines"].as_array().unwrap().iter().find(|v| v["id"] == id).unwrap().clone();
+    assert_eq!((&state("a")["state"], &state("b")["state"], &state("b")["ip"]["ipv4"]), (&"standby".into(), &"ready".into(), &"203.0.113.51".into()));
+    assert_eq!((&state("a")["phone"], &state("b")["phone"], &state("b")["sim"]), (&"phone0".into(), &"phone0".into(), &2.into()));
+    let (_, mut s) = server.connect(ALICE_B, "example.com:443").await;
+    assert_eq!(line(&mut s).await, "203.0.113.51");
+    let (head, _) = server.connect(ALICE_A, "example.com:443").await;
+    assert!(head.contains("X-Mproxy-Error: line_standby\r\n"), "{head}");
+    assert_eq!(server.api("POST", "/lines/b/rotate", "").await.0, 202);
+}
+
+#[tokio::test]
+async fn 切り替えも_残す回線の数と_変更中のスマホを守る() {
+    let server = start_on(&[("a", 0, 1), ("b", 0, 2), ("c", 1, 1)], 1).await;
+    assert_eq!(server.api("POST", "/lines/b/activate", "").await.0, 202, "c が残る");
+    server.wait(|e| e["type"] == "activation_finished").await;
+    server.api("PUT", "/lines/c/enabled", "false").await;
+    assert_eq!(server.api("POST", "/lines/a/activate", "").await.1["error"], "too_few_ready");
+    server.api("PUT", "/lines/c/enabled", "true").await;
+    assert_eq!(server.api("POST", "/lines/x/activate", "").await.0, 404);
+    assert_eq!(server.api("GET", "/lines/a/activate", "").await.0, 405);
 }
 
 #[tokio::test]

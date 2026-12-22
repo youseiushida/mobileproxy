@@ -26,11 +26,11 @@ $ curl -x http://127.0.0.1:8080 -U 'alice-line-povo:<パスワード>' https://i
 | | 確認済み | 未確認 |
 |---|---|---|
 | スマホ | Pixel 8a(Android 16) | ほかの機種 |
-| 回線 | povo(LTE) | ほかの通信会社、5G |
+| 回線 | au、povo(LTE)。1 台に eSIM 2 つを入れた切り替えも | ほかの通信会社、5G、eSIM 3 つ以上、SIM カード |
 | サーバー | Windows 11、Linux(Docker。スマホは Windows 経由で接続) | Linux にスマホを USB で直接接続した場合 |
 | 使い方 | 100 本の同時接続、IP の連続変更 | 2 台以上の同時使用、数日以上の連続稼働、使用中の USB ケーブルの抜き差し |
 
-非対応: UDP(HTTP/3 など)、1 台のスマホで複数回線、iPhone、USB モデム。
+非対応: UDP(HTTP/3 など)、1 台のスマホの複数の SIM の同時使用(切り替えは可能)、iPhone、USB モデム。
 
 ## 目次
 
@@ -86,11 +86,13 @@ cp credentials.example.toml credentials.toml    # サンプルの値は必ず変
 target/release/mpxd --check config.toml
 ```
 
-`--check` は、不足しているものと対処方法を表示する。接続中のスマホのシリアル番号も表示されるので、`config.toml` の `serial` に書く。
+`--check` は、不足しているものと対処方法を表示する。接続中のスマホのシリアル番号と、スマホの中の SIM の番号も表示されるので、`config.toml` の `serial` と `sim` に書く。
 
 ```
 OK  adb: ポート 5037 で動いている
-NG  スマホ pixel8a: 見つからない(absent)
+OK  スマホ pixel8a: Pixel 8a、使用可能
+      SIM 1: povo(eSIM、有効、データ用)
+NG  スマホ pixel8b: 見つからない(absent)
       → USB で接続し、スマホの開発者向けオプションで「USB デバッグ」をオンにする。…
 --  未登録の端末: 0123456789ABCD  Pixel 8a
       → 使う場合は、[[phone]] の serial にこのシリアル番号を書く
@@ -127,6 +129,16 @@ http://alice-line-povo2:<パスワード>@<サーバー>:8080
 1 台のスマホで同時に使える IP は 1 つ(IPv4 と IPv6 が各 1 つ)。同じ回線を使うクライアントは同じ IP を共有し、IP を変えるとその回線の接続がすべて切れる。
 
 HTTP プロキシがエラーを返したときは、理由が `X-Mproxy-Error` ヘッダーに入る。
+
+### 1 台のスマホに SIM が複数ある場合
+
+同じ `phone` の `[[line]]` を SIM ごとに書く(`sim` に SIM の番号)。同時に使える回線は 1 台につき 1 つで、ほかの回線は待機(`standby`)になる。使う回線は管理 API で切り替える。保存してあるだけで有効になっていない eSIM も指定でき、切り替えのときに mpxd が有効にする。
+
+```sh
+curl -H "$AUTH" -X POST http://127.0.0.1:8081/lines/au/activate    # au を使う。今使っている回線は待機になり、接続は切れる
+```
+
+切り替えは 4〜7 秒で終わる(実測)。結果は `activation_finished` イベントで確認する。どの回線を使うかは再起動しても変わらない。スマホの設定でデータ用の SIM を変えても、mpxd が指定の SIM に戻す。
 
 ### 管理 API
 

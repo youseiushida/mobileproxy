@@ -41,10 +41,15 @@ impl Ips {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Phase {
+    #[default]
     Offline,
+    /// 同じスマホの別の回線が使われている。指示があれば切り替える。
+    Standby,
+    /// この回線の SIM へ切り替えている。
+    Switching,
     Waiting,
     Observing,
     Ready,
@@ -56,7 +61,10 @@ pub enum Phase {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PhoneEvent {
+    /// スマホがこの回線の SIM を使い始めた。`sim` は SIM の通信会社。
     Up { cut: Vec<Method>, sim: String },
+    /// スマホが別の回線の SIM を使っている。`reason` があれば、この回線へ切り替えられなかった理由。
+    Standby { reason: Option<String> },
     Down { reason: String },
     NetUp(NetId),
     NetDown(NetId),
@@ -72,6 +80,8 @@ pub enum PhoneCommand {
     /// `limit` が過ぎても復帰の指示が届かなければ、スマホが自分で回線を復帰させる。
     Cut { method: Method, limit: Duration },
     Restore(Method),
+    /// この回線の SIM へ切り替える。
+    Select,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +96,7 @@ pub enum Slot {
 pub enum Event {
     Phone(PhoneEvent),
     Rotate { operation: u64 },
+    Activate { operation: u64 },
     SetEnabled(bool),
     Connections(usize),
     Observed { token: u64, result: Result<Ips, String> },
@@ -121,6 +132,13 @@ pub enum Record {
         #[serde(skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
+    ActivationStarted { operation: u64 },
+    ActivationFinished {
+        operation: u64,
+        result: Activation,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
     Enabled { enabled: bool },
     PhoneError { message: String },
 }
@@ -150,6 +168,13 @@ pub enum Outcome {
     Failed,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Activation {
+    Activated,
+    Failed,
+}
+
 #[derive(Clone, Debug)]
 pub struct Policy {
     pub ladder: Vec<Recipe>,
@@ -157,6 +182,7 @@ pub struct Policy {
     pub drain: Duration,
     pub cut: Duration,
     pub restore: Duration,
+    pub select: Duration,
     pub observe_retry: Duration,
     pub recheck: Duration,
 }
@@ -178,6 +204,16 @@ pub enum RotateReply {
     NotReady,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ActivateReply {
+    Accepted(u64),
+    /// すでに切り替え中。その操作の番号。
+    Joined(u64),
+    /// すでにこの回線が使われている。
+    Active,
+    NotReady,
+}
+
 pub struct Line {
     policy: Policy,
     phase: Phase,
@@ -188,6 +224,7 @@ pub struct Line {
     net: Option<NetId>,
     radio_off: bool,
     rotation: Option<Rotation>,
+    activation: Option<u64>,
     connections: usize,
     /// 期限と確認に付ける番号。合わない通知は古いので捨てる。
     last_token: u64,
@@ -211,6 +248,7 @@ impl Line {
             net: None,
             radio_off: false,
             rotation: None,
+            activation: None,
             connections: 0,
             last_token: 0,
             step: 0,
@@ -238,7 +276,7 @@ impl Line {
         &self.tuning
     }
     pub fn operation(&self) -> Option<u64> {
-        self.rotation.as_ref().map(|r| r.operation)
+        self.rotation.as_ref().map(|r| r.operation).or(self.activation)
     }
 
     /// 指示を受け付けるかどうか。受け付けるなら、続けて `handle(Event::Rotate)` を呼ぶ。
@@ -250,10 +288,21 @@ impl Line {
         }
     }
 
+    /// 指示を受け付けるかどうか。受け付けるなら、続けて `handle(Event::Activate)` を呼ぶ。
+    pub fn activate_reply(&self, operation: u64) -> ActivateReply {
+        match (self.phase, self.activation) {
+            (_, Some(running)) => ActivateReply::Joined(running),
+            (Phase::Standby, None) => ActivateReply::Accepted(operation),
+            (Phase::Offline, None) => ActivateReply::NotReady,
+            _ => ActivateReply::Active,
+        }
+    }
+
     pub fn handle(&mut self, event: Event) -> Vec<Effect> {
         match event {
             Event::Phone(e) => self.phone(e),
             Event::Rotate { operation } => self.rotate(operation),
+            Event::Activate { operation } => self.activate(operation),
             Event::SetEnabled(enabled) if enabled != self.enabled => {
                 self.enabled = enabled;
                 self.publish(Record::Enabled { enabled });
@@ -288,7 +337,19 @@ impl Line {
                 for method in cut {
                     self.out.push(Effect::Phone(PhoneCommand::Restore(method)));
                 }
-                self.enter(Phase::Waiting, None);
+                // 切り替えの途中なら、期限を付けたまま回線を待つ
+                if self.phase != Phase::Switching {
+                    self.enter(Phase::Waiting, None);
+                }
+            }
+            PhoneEvent::Standby { reason } => {
+                self.net = None;
+                self.out.push(Effect::CloseConnections);
+                if let (Phase::Cutting | Phase::Holding, Some(r)) = (self.phase, &self.rotation) {
+                    self.out.push(Effect::Phone(PhoneCommand::Restore(r.recipe.method)));
+                }
+                self.finish(Outcome::Failed, Some(reason.as_deref().unwrap_or("standby")));
+                self.enter(Phase::Standby, reason);
             }
             PhoneEvent::Down { reason } => {
                 self.net = None;
@@ -300,7 +361,7 @@ impl Line {
             }
             PhoneEvent::NetUp(net) => {
                 self.net = Some(net);
-                if matches!(self.phase, Phase::Waiting | Phase::Restoring | Phase::Observing) {
+                if matches!(self.phase, Phase::Waiting | Phase::Restoring | Phase::Observing | Phase::Switching) {
                     self.observe();
                 }
             }
@@ -311,6 +372,7 @@ impl Line {
                     Phase::Cutting => self.hold_if_cut(),
                     // 戻った直後にまた切れることがある。もう一度、得るのを待つ
                     Phase::Observing if self.rotation.is_some() => self.await_restore(),
+                    Phase::Observing if self.activation.is_some() => self.await_select(),
                     Phase::Ready | Phase::Observing | Phase::Draining => {
                         self.finish(Outcome::Failed, Some("line_lost"));
                         self.enter(Phase::Waiting, Some("line_lost".into()));
@@ -335,9 +397,27 @@ impl Line {
                 self.publish(Record::PhoneError { message });
                 if self.phase == Phase::Cutting {
                     self.give_up_cut();
+                } else if self.phase == Phase::Switching {
+                    self.finish(Outcome::Failed, Some("select_failed"));
+                    self.enter(Phase::Waiting, Some("select_failed".into()));
                 }
             }
         }
+    }
+
+    fn activate(&mut self, operation: u64) {
+        if self.phase != Phase::Standby {
+            return;
+        }
+        self.activation = Some(operation);
+        self.publish(Record::ActivationStarted { operation });
+        self.out.push(Effect::Phone(PhoneCommand::Select));
+        self.await_select();
+    }
+
+    fn await_select(&mut self) {
+        self.enter(Phase::Switching, None);
+        self.arm_step(self.policy.select);
     }
 
     fn rotate(&mut self, operation: u64) {
@@ -376,7 +456,11 @@ impl Line {
                 self.out.extend(method.map(|m| Effect::Phone(PhoneCommand::Restore(m))));
             }
             Phase::Observing => self.start_observation(),
-            Phase::Offline | Phase::Waiting | Phase::Ready => {}
+            Phase::Switching => {
+                self.finish(Outcome::Failed, Some("select_timeout"));
+                self.enter(Phase::Waiting, Some("select_timeout".into()));
+            }
+            Phase::Offline | Phase::Standby | Phase::Waiting | Phase::Ready => {}
         }
     }
 
@@ -481,6 +565,9 @@ impl Line {
             self.rotation = Some(r);
             self.finish(if changed { Outcome::Changed } else { Outcome::Unchanged }, None);
         }
+        if let Some(operation) = self.activation.take() {
+            self.publish(Record::ActivationFinished { operation, result: Activation::Activated, reason: None });
+        }
         self.enter(Phase::Ready, None);
         self.arm_recheck();
     }
@@ -488,6 +575,10 @@ impl Line {
     fn finish(&mut self, result: Outcome, reason: Option<&str>) {
         if let Some(r) = self.rotation.take() {
             self.publish(Record::RotationFinished { operation: r.operation, result, reason: reason.map(Into::into) });
+        }
+        // 切り替えが成功するのは、IP を確認できたときだけ。ここへ来るのは失敗
+        if let Some(operation) = self.activation.take() {
+            self.publish(Record::ActivationFinished { operation, result: Activation::Failed, reason: reason.map(Into::into) });
         }
     }
 
@@ -548,6 +639,7 @@ mod tests {
             drain: s(1),
             cut: s(2),
             restore: s(3),
+            select: s(6),
             observe_retry: s(4),
             recheck: s(5),
         }
@@ -610,6 +702,62 @@ mod tests {
         Restore(Method),
     }
     use Command::{Cut, Restore};
+
+    fn activations(run: &Run) -> Vec<(Activation, Option<String>)> {
+        run.effects.iter().filter_map(|e| match e { Publish(Record::ActivationFinished { result, reason, .. }) => Some((*result, reason.clone())), _ => None }).collect()
+    }
+
+    #[test]
+    fn 待機中の回線は_指示で切り替え_ipを確認できたら成功とする() {
+        let mut run = Run::ready(&[ZERO]);
+        run.phone(PhoneEvent::Standby { reason: None });
+        assert_eq!(run.line.phase(), Phase::Standby);
+        assert!(run.effects.contains(&CloseConnections));
+        assert_eq!(run.line.rotate_reply(1), RotateReply::NotReady);
+        assert_eq!(run.line.activate_reply(5), ActivateReply::Accepted(5));
+        run.send(Event::Activate { operation: 5 });
+        assert!(run.effects.contains(&Phone(PhoneCommand::Select)));
+        assert_eq!((run.line.phase(), run.line.activate_reply(6)), (Phase::Switching, ActivateReply::Joined(5)));
+        run.phone(PhoneEvent::Up { cut: vec![], sim: "44051".into() });
+        assert_eq!(run.line.phase(), Phase::Switching, "回線を得るまでは切り替え中");
+        run.phone(PhoneEvent::NetUp(2));
+        run.phone(PhoneEvent::NetDown(2));
+        assert_eq!(run.line.phase(), Phase::Switching, "得た直後に切れたら、もう一度待つ");
+        run.phone(PhoneEvent::NetUp(3));
+        assert!(activations(&run).is_empty());
+        run.observe(Ok(ips(2)));
+        assert_eq!(activations(&run), [(Activation::Activated, None)]);
+        assert_eq!((run.line.phase(), run.line.activate_reply(7)), (Phase::Ready, ActivateReply::Active));
+    }
+
+    #[test]
+    fn 切り替えられなければ失敗とし_理由を残す() {
+        for (event, phase, reason) in [
+            (None, Phase::Waiting, "select_timeout"),
+            (Some(PhoneEvent::CommandFailed { message: "x".into() }), Phase::Waiting, "select_failed"),
+            (Some(PhoneEvent::Standby { reason: Some("sim_absent".into()) }), Phase::Standby, "sim_absent"),
+            (Some(PhoneEvent::Down { reason: "usb_absent".into() }), Phase::Offline, "phone_lost"),
+        ] {
+            let mut run = Run::ready(&[ZERO]);
+            run.phone(PhoneEvent::Standby { reason: None });
+            run.send(Event::Activate { operation: 5 });
+            match event {
+                Some(e) => run.phone(e),
+                None => run.expire(Slot::Step),
+            }
+            assert_eq!(activations(&run), [(Activation::Failed, Some(reason.to_string()))]);
+            assert_eq!(run.line.phase(), phase);
+        }
+    }
+
+    #[test]
+    fn 切っている途中で待機になったら_先に復帰させる() {
+        let mut run = Run::ready(&[HOLD]);
+        run.send(Event::Rotate { operation: 1 });
+        run.phone(PhoneEvent::Standby { reason: None });
+        assert_eq!(run.commands(), [Cut(Data), Restore(Data)]);
+        assert_eq!(run.outcomes(), [(Outcome::Failed, Some("standby".into()))]);
+    }
 
     #[test]
     fn データで変わらなければ機内モードへ進み_次からはそれで始める() {
@@ -773,7 +921,16 @@ mod tests {
             let mut run = Run::new(&[ZERO, HOLD]);
             let (mut cut, mut net, mut step, mut token, mut rotations) = (None, None, 0, 0, 0);
             for i in 0..200 {
-                let event = match next(13) {
+                let event = match next(15) {
+                    13 => {
+                        net = None;
+                        // スマホがいない間に切れたままになった分は、使う回線が現れたときに復帰させる
+                        if run.line.phase() == Phase::Offline {
+                            cut = None;
+                        }
+                        Event::Phone(PhoneEvent::Standby { reason: None })
+                    }
+                    14 => Event::Activate { operation: i },
                     0 => Event::Phone(PhoneEvent::Up { cut: cut.into_iter().collect(), sim: "1".into() }),
                     1 => { net = None; Event::Phone(PhoneEvent::Down { reason: "usb".into() }) }
                     2 | 3 => { net = Some(i); Event::Phone(PhoneEvent::NetUp(i)) }
@@ -795,8 +952,8 @@ mod tests {
                         Phone(PhoneCommand::Restore(_)) => cut = None,
                         Arm { slot: Slot::Step, token: t, .. } => step = t,
                         Observe { token: t } => token = t,
-                        Publish(Record::RotationStarted { .. }) => rotations += 1,
-                        Publish(Record::RotationFinished { .. }) => rotations -= 1,
+                        Publish(Record::RotationStarted { .. } | Record::ActivationStarted { .. }) => rotations += 1,
+                        Publish(Record::RotationFinished { .. } | Record::ActivationFinished { .. }) => rotations -= 1,
                         _ => {}
                     }
                 }

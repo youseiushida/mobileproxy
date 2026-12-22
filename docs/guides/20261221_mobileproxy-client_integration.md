@@ -29,6 +29,7 @@ mobileproxy(実行ファイルは `mpxd`)は、USB で接続したスマホの�
 | 407 | `authentication_required` | 認証情報の誤り。再試行しない |
 | 502 | `unknown_line` | 回線名の誤り。再試行しない |
 | 502 | `line_disabled` | 管理者が無効にしている。別の回線を使うか、処理を中止する |
+| 502 | `line_standby` | 同じスマホの別の回線が使われている。`POST /lines/{id}/activate` で切り替える(後述) |
 | 502 | `line_not_ready` | IP の変更中か、圏外など。`ready` になるまで待つ(後述) |
 | 502 | `too_many_connections` | 同時接続数を減らす |
 | 502 | `no_network`、`phone_lost` | 回線が切れた。`ready` になるまで待つ |
@@ -47,18 +48,19 @@ mobileproxy(実行ファイルは `mpxd`)は、USB で接続したスマホの�
 | `GET /lines` | `{"lines":[回線, ...]}` |
 | `GET /lines/{id}` | 回線 |
 | `POST /lines/{id}/rotate` | 202 `{"operation":操作 ID,"joined":false}`。すでに変更中なら、その操作 ID と `"joined":true` |
+| `POST /lines/{id}/activate` | 202 `{"operation":操作 ID,"joined":false}`。すでに使っている回線なら 200 `{"active":true}` |
 | `GET /events?after=N` | `{"truncated":false,"events":[イベント, ...]}`。`after` を省略すると、保持しているイベントをすべて返す |
 | `GET /events`(`Accept: text/event-stream`) | 保持しているイベントに続けて、新しいイベントをリアルタイムで送る(SSE)。`Last-Event-ID` を付けると、その続きから送る |
 
 回線の例:
 
 ```json
-{"id":"povo","state":"ready","enabled":true,"connections":3,
+{"id":"povo","phone":"pixel8a","sim":1,"state":"ready","enabled":true,"connections":3,
  "ip":{"ipv4":"203.0.113.5","ipv6":"2001:db8::1"},
  "learned":{"method":"airplane","hold_ms":0}}
 ```
 
-プロキシは、`enabled` が `true` かつ `state` が `ready` のときだけ使える。それ以外の `state` は、準備中か IP の変更中を表す。
+プロキシは、`enabled` が `true` かつ `state` が `ready` のときだけ使える。`standby` は、同じスマホ(`phone` が同じ)の別の回線が使われていることを表す。それ以外の `state` は、準備中か変更中を表す。
 
 エラーのレスポンスボディは `{"error":"理由"}`。
 
@@ -67,7 +69,8 @@ mobileproxy(実行ファイルは `mpxd`)は、USB で接続したスマホの�
 | 401 | `unauthorized` | トークンの誤り |
 | 404 | `unknown_line` | 回線名の誤り |
 | 409 | `line_not_ready` | IP を変えられる状態ではない |
-| 409 | `too_few_ready` | IP を変えると、使える回線が設定した最低本数を下回る |
+| 409 | `too_few_ready` | IP の変更や回線の切り替えで、使える回線が設定した最低本数を下回る |
+| 409 | `phone_busy` | 同じスマホの別の回線が、IP の変更か切り替えの途中。終わってからやり直す |
 
 ## IP を変える手順
 
@@ -88,6 +91,24 @@ mobileproxy(実行ファイルは `mpxd`)は、USB で接続したスマホの�
 - `changed` は「直前の IP と違う」ことだけを表す。**以前に使った IP が再び割り当てられることもある。** 避けたい場合は、使った IP をクライアント側で記録して比較する。IPv6 は先頭 64 ビットで比較する。
 - `ready` になるのを待つには、先に `GET /lines/{id}` で現在の状態を確認する。まだ `ready` でなければ、SSE で `type` が `state`、`state` が `ready` のイベントを待つ。
 
+## 同じスマホの回線を切り替える手順
+
+1 台のスマホに SIM が複数あると、回線も複数になる(`GET /lines` で `phone` が同じ回線)。同時に使えるのは 1 つだけで、ほかは `standby` になる。
+
+1. 今使っている回線での処理を終え、接続を閉じる。切り替えると、その回線の接続はすべて強制切断される。
+2. `POST /lines/{id}/activate` を呼び、レスポンスの `operation` を保存する。200 `{"active":true}` なら、すでにその回線が使われている。
+3. IP を変える手順と同じ方法で、`type` が `activation_finished` で `operation` が一致するイベントを待つ。通常は 4〜7 秒で届く。タイムアウトは 2 分程度にする。
+4. `result` が `activated` なら、すぐに使える。`failed` なら `reason` を確認する。
+
+| `reason` | 意味 |
+|---|---|
+| `sim_absent` | その SIM がスマホに無い。回線は切り替わっていない |
+| `select_timeout`、`select_failed` | 切り替えたが、回線を得られなかった。別の回線を `activate` すれば戻せる |
+| `phone_lost`、`line_lost` | 途中でスマホとの接続か回線が切れた |
+
+- 切り替えても、IP を変えたことにはならない。前に使った回線へ戻ると、同じ IP に戻ることが多い。IP を変えるには `rotate` を使う。
+- どの回線を使うかは、mpxd を再起動しても変わらない。
+
 ## 操作していないのに IP が変わる場合
 
 通信会社の都合で、回線を切らなくても IP が変わることがある。このときは次のイベントが届く。
@@ -103,3 +124,4 @@ mobileproxy(実行ファイルは `mpxd`)は、USB で接続したスマホの�
 - 同じ回線を使うクライアントは、IP と帯域(実測で約 30 Mbps)を共有する。1 つのクライアントが `rotate` を呼ぶと、その回線を使う全クライアントの接続が切れる。
 - mpxd には、回線の予約や排他制御の機能がない。クライアントごとに別の IP を使う場合は、「回線を確保 → 使用 → 接続を閉じる → rotate → 解放」の管理をクライアント側で実装し、同じ回線を複数のクライアントに同時に割り当てない。
 - `rotate` は、その回線を確保しているクライアントだけが呼ぶようにする。
+- 同じスマホの回線は、まとめて 1 つの資源として管理する。`activate` は、そのスマホのどの回線も確保されていないときだけ呼ぶ。

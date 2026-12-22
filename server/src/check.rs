@@ -1,8 +1,11 @@
-//! `--check`。動かす前に足りないものを調べ、対処方法を示す。スマホの設定は変えない。
+//! `--check`。動かす前に足りないものを調べ、対処方法を示す。スマホの設定は変えない(SIM の一覧を読むために、agent は送る)。
 
 use crate::clock;
 use crate::config::Config;
 use crate::phone::adb::{Adb, Devices};
+use crate::phone::android::REMOTE;
+use crate::phone::{Sim, SimId};
+use serde::Deserialize;
 use std::io;
 
 const INSTALL_ADB: &str = if cfg!(windows) {
@@ -56,12 +59,30 @@ pub async fn run(config: &Config) -> bool {
     };
     report.line("adb", Ok(format!("ポート {} で動いている", adb.port)));
 
+    let agent = std::fs::read(&config.adb.agent).ok();
     for phone in &config.phone {
         let result = match devices.get(&phone.serial).map(String::as_str) {
             Some("device") => version(&adb, &phone.serial).await,
             state => Err(advice(state.unwrap_or("absent"))),
         };
+        let usable = result.is_ok();
         report.line(&format!("スマホ {}", phone.id), result);
+        let Some(agent) = agent.as_ref().filter(|_| usable) else { continue };
+        let listed = clock::within(config.deadlines.agent_start.0, sims(&adb, &phone.serial, agent)).await;
+        let Ok(Ok(Sims { sims, data_sim })) = listed else {
+            let why = listed.map_or("deadlines.agent_start 以内に応答が無い".into(), |r| r.err().map_or(String::new(), |e| e.to_string()));
+            report.line(&format!("スマホ {} の SIM", phone.id), Err((why, "スマホのロックを解除し、USB ケーブルを挿し直す".into())));
+            continue;
+        };
+        for sim in &sims {
+            println!("      SIM {}: {}", sim.id, describe(sim, data_sim));
+        }
+        for line in config.line.iter().filter(|l| l.phone == phone.id) {
+            report.line(&format!("回線 {}", line.id), match sims.iter().find(|s| s.id == line.sim) {
+                Some(sim) => Ok(format!("スマホ {} の SIM {}({})", phone.id, sim.id, sim.name)),
+                None => Err((format!("スマホ {} に SIM {} が無い", phone.id, line.sim), "[[line]] の sim に、上に表示した SIM の番号を書く".into())),
+            });
+        }
     }
 
     let mut unknown: Vec<_> = devices.iter().filter(|(serial, _)| config.phone.iter().all(|p| p.serial != **serial)).collect();
@@ -93,6 +114,28 @@ async fn devices(adb: &Adb, config: &Config) -> io::Result<Devices> {
         result?;
     }
     Ok(list)
+}
+
+#[derive(Deserialize)]
+struct Sims {
+    sims: Vec<Sim>,
+    data_sim: Option<SimId>,
+}
+
+/// agent に、保存されている SIM の一覧を出させる。
+async fn sims(adb: &Adb, serial: &str, agent: &[u8]) -> io::Result<Sims> {
+    use tokio::io::AsyncReadExt;
+    adb.push(serial, agent, REMOTE).await?;
+    let mut out = String::new();
+    let command = format!("exec:CLASSPATH={REMOTE} app_process / mproxy.MainKt --sims 2>&1");
+    adb.service(serial, &command).await?.take(64 * 1024).read_to_string(&mut out).await?;
+    out.lines().find_map(|line| serde_json::from_str(line).ok()).ok_or_else(|| io::Error::other("SIM の一覧を読めない"))
+}
+
+fn describe(sim: &Sim, data_sim: Option<SimId>) -> String {
+    let kind = if sim.embedded { "eSIM" } else { "SIM カード" };
+    let state = if !sim.active { "、無効(指示があれば有効にする)" } else if data_sim == Some(sim.id) { "、有効、データ用" } else { "、有効" };
+    format!("{}({kind}{state})", sim.name)
 }
 
 async fn property(adb: &Adb, serial: &str, name: &str) -> io::Result<String> {
@@ -128,7 +171,15 @@ fn advice(state: &str) -> (String, String) {
 
 #[cfg(test)]
 mod tests {
-    use super::advice;
+    use super::{Sim, advice, describe};
+
+    #[test]
+    fn simの状態を示す() {
+        let sim = |active| Sim { id: 2, name: "au".into(), carrier: 1, embedded: true, active };
+        assert_eq!(describe(&sim(true), Some(2)), "au(eSIM、有効、データ用)");
+        assert_eq!(describe(&sim(true), Some(1)), "au(eSIM、有効)");
+        assert!(describe(&sim(false), None).starts_with("au(eSIM、無効"));
+    }
 
     #[test]
     fn 状態ごとに対処方法を示す() {

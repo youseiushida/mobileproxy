@@ -1,0 +1,33 @@
+2026-12-22T09:11:19+09:00
+Pixel 8a / Android 16 / CP1A.260505.005 / SIM=au,povo / LTE,LTE / wifi_on=1 / mobile_data_always_on=1
+元のデータ用 SIM=sub2 mobile_data1=0,mobile_data2=1 有効な SIM=2,1
+     49 ms  start sub2(au eSIM 有効 slot=0 port=1) sub1(povo eSIM 有効 slot=1 port=0) data_sub=2 空きポート=
+     75 ms  any onAvailable net=482
+     94 ms  any network net=482 sub=2
+     95 ms  any validated net=482 sub=2
+     96 ms  == 1: データ用でない eSIM(sub1)を無効にする
+   2216 ms  RESULT 1 無効になるまで=2103ms / sub1(povo eSIM 無効) sub2(au eSIM 有効 slot=0 port=1) data_sub=2 空きポート=0
+   2216 ms  == 2: 無効な eSIM を、空きポートで有効にしてデータ用にする
+   5371 ms  any onLost net=482 sub=2
+   9040 ms  any onAvailable net=483
+   9040 ms  any network net=483 sub=1
+   9346 ms  any validated net=483 sub=1
+  10530 ms  RESULT 2 有効になるまで=2474ms data_on から確認まで=4655ms 全体=8301ms v4=ip#1(v4,global)/pfx#1 local=ip#2(v4,private) v6=ip#3(v6,global)/pfx#2 local=ip#3(v6,global) / sub2(au eSIM 有効 slot=0 port=1) sub1(povo eSIM 有効 slot=1 port=0) data_sub=1 空きポート=
+  10532 ms  == 3: 両方有効なまま、元の SIM へ戻す
+  10822 ms  any onLost net=483 sub=1
+  10977 ms  any onAvailable net=485
+  10977 ms  any network net=485 sub=2
+  14481 ms  any validated net=485 sub=2
+  15878 ms  RESULT 3 data_on から確認まで=3950ms 全体=5331ms v4=ip#4(v4,global)/pfx#3 local=ip#5(v4,private) v6=ip#6(v6,global)/pfx#2 local=ip#6(v6,global) / sub2(au eSIM 有効 slot=0 port=1) sub1(povo eSIM 有効 slot=1 port=0) data_sub=2 空きポート=
+  15879 ms  == 4: もう一度無効にしてから、データ用の eSIM と入れ替えて有効にする(空きポートを使わない)
+  19081 ms  any onLost net=485 sub=2
+  26640 ms  any onAvailable net=486
+  26642 ms  any network net=486 sub=1
+  27010 ms  any validated net=486 sub=1
+  27718 ms  RESULT 4 有効になるまで=5340ms 元の SIM は無効になった data_on から確認まで=4106ms 全体=10153ms v4=ip#7(v4,global)/pfx#3 local=ip#8(v4,private) v6=ip#9(v6,global)/pfx#2 local=ip#9(v6,global) / sub2(au eSIM 無効) sub1(povo eSIM 有効 slot=0 port=1) data_sub=1 空きポート=0
+  27721 ms  == 5: 元へ戻す
+  32503 ms  有効になるまで=4780ms
+ 122525 ms  RESULT 5 回線を得られない / sub1(povo eSIM 有効 slot=0 port=1) sub2(au eSIM 有効 slot=1 port=0) data_sub=1 空きポート=
+ 122549 ms  restored default_data_sub=2 mobile_data1=0,mobile_data2=1
+ 122592 ms  end sub1(povo eSIM 有効 slot=0 port=1) sub2(au eSIM 有効 slot=1 port=0) data_sub=2 空きポート=
+終了後: データ用 SIM=sub2 mobile_data1=0,mobile_data2=1 airplane=disabled

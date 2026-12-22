@@ -1,12 +1,12 @@
 //! 状態機械を動かす。通知を 1 つずつ渡し、返ってきた指示を実行する。
 
-use super::machine::{Effect, Event, Ips, Line, Phase, PhoneCommand, PhoneEvent, Policy, RotateReply, Slot};
+use super::machine::{ActivateReply, Effect, Event, Ips, Line, Phase, PhoneCommand, PhoneEvent, Policy, RotateReply, Slot};
 use super::tuner::Recipe;
 use crate::clock;
 use crate::events::EventLog;
 use crate::log;
 use crate::observer::IpObserver;
-use crate::phone::Phone;
+use crate::phone::{Phone, SimId};
 use crate::relay::{Family, OpenError, Target, Tunnel};
 use crate::store::{Saved, Store};
 use serde::Serialize;
@@ -16,9 +16,12 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
 
 /// 外部に公開する現在の状態。
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct View {
     pub id: String,
+    /// 同じスマホの回線は、同時には 1 つしか使えない。
+    pub phone: String,
+    pub sim: SimId,
     pub state: Phase,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -39,12 +42,14 @@ impl View {
 
 enum Request {
     Rotate { operation: u64, reply: oneshot::Sender<RotateReply> },
+    Activate { operation: u64, reply: oneshot::Sender<ActivateReply> },
     SetEnabled { enabled: bool, reply: oneshot::Sender<()> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     Disabled,
+    Standby,
     NotReady,
     TooManyConnections,
     Open(OpenError),
@@ -54,6 +59,7 @@ impl Refusal {
     pub fn name(self) -> &'static str {
         match self {
             Self::Disabled => "line_disabled",
+            Self::Standby => "line_standby",
             Self::NotReady => "line_not_ready",
             Self::TooManyConnections => "too_many_connections",
             Self::Open(e) => e.name(),
@@ -63,7 +69,12 @@ impl Refusal {
 
 pub struct LineSpec {
     pub id: String,
+    pub phone_id: String,
+    pub sim: SimId,
     pub phone: Arc<dyn Phone>,
+    /// スマホへの指示の送信側と、スマホからの通知の受信側。
+    pub commands: mpsc::Sender<PhoneCommand>,
+    pub events: mpsc::Receiver<PhoneEvent>,
     pub families: Vec<Family>,
     pub max_connections: usize,
     pub connect: Duration,
@@ -117,7 +128,7 @@ impl LineHandle {
             return Err(Refusal::Disabled);
         }
         if view.state != Phase::Ready {
-            return Err(Refusal::NotReady);
+            return Err(if view.state == Phase::Standby { Refusal::Standby } else { Refusal::NotReady });
         }
         let slot = self.slots.clone().try_acquire_owned().map_err(|_| Refusal::TooManyConnections)?;
         self.connections.send_modify(|n| *n += 1);
@@ -137,6 +148,13 @@ impl LineHandle {
         answer.await.unwrap_or(RotateReply::NotReady)
     }
 
+    /// 戻ったときには、受け付けた結果が `view` に反映されている。
+    pub async fn activate(&self, operation: u64) -> ActivateReply {
+        let (reply, answer) = oneshot::channel();
+        let _ = self.requests.send(Request::Activate { operation, reply }).await;
+        answer.await.unwrap_or(ActivateReply::NotReady)
+    }
+
     pub async fn set_enabled(&self, enabled: bool) {
         let (reply, answer) = oneshot::channel();
         let _ = self.requests.send(Request::SetEnabled { enabled, reply }).await;
@@ -146,6 +164,8 @@ impl LineHandle {
 
 struct Actor {
     id: String,
+    phone_id: String,
+    sim: SimId,
     line: Line,
     phone: Arc<dyn Phone>,
     families: Arc<[Family]>,
@@ -168,32 +188,31 @@ const QUEUE: usize = 64;
 pub fn spawn(spec: LineSpec, observer: Arc<dyn IpObserver>, log: Arc<EventLog>, store: Arc<Store>) -> LineHandle {
     let Saved { enabled, tuning } = store.get(&spec.id);
     let line = Line::new(spec.policy, enabled, tuning);
-    let (commands, command_rx) = mpsc::channel(QUEUE);
-    let (phone_tx, phone_events) = mpsc::channel(QUEUE);
     let (inbox, internal) = mpsc::channel(QUEUE);
     let (requests, request_rx) = mpsc::channel(QUEUE);
     let connections = Arc::new(watch::Sender::new(0));
     let (generation, generation_rx) = watch::channel(0);
-    let (view, view_rx) = watch::channel(view_of(&spec.id, &line));
     let actor = Actor {
         id: spec.id,
+        phone_id: spec.phone_id,
+        sim: spec.sim,
         line,
         phone: spec.phone.clone(),
         families: spec.families.clone().into(),
         observer,
         log,
         store,
-        commands,
+        commands: spec.commands,
         inbox,
         generation,
-        view,
+        view: watch::Sender::new(View::default()),
         connections: connections.subscribe(),
         step: None,
         recheck: None,
     };
-    let phone = spec.phone.clone();
-    tokio::spawn(async move { phone.run(command_rx, phone_tx).await });
-    tokio::spawn(actor.run(phone_events, internal, request_rx));
+    actor.view.send_replace(actor.view());
+    let view_rx = actor.view.subscribe();
+    tokio::spawn(actor.run(spec.events, internal, request_rx));
     LineHandle {
         phone: spec.phone,
         families: spec.families,
@@ -206,20 +225,23 @@ pub fn spawn(spec: LineSpec, observer: Arc<dyn IpObserver>, log: Arc<EventLog>, 
     }
 }
 
-fn view_of(id: &str, line: &Line) -> View {
-    View {
-        id: id.into(),
-        state: line.phase(),
-        reason: line.reason().map(Into::into),
-        enabled: line.enabled(),
-        ip: line.ips(),
-        connections: 0,
-        operation: line.operation(),
-        learned: line.tuning().best,
-    }
-}
-
 impl Actor {
+    fn view(&self) -> View {
+        let line = &self.line;
+        View {
+            id: self.id.clone(),
+            phone: self.phone_id.clone(),
+            sim: self.sim,
+            state: line.phase(),
+            reason: line.reason().map(Into::into),
+            enabled: line.enabled(),
+            ip: line.ips(),
+            connections: 0,
+            operation: line.operation(),
+            learned: line.tuning().best,
+        }
+    }
+
     async fn run(
         mut self,
         mut phone: mpsc::Receiver<PhoneEvent>,
@@ -242,6 +264,13 @@ impl Actor {
                         }
                         let _ = reply.send(answer);
                     }
+                    Some(Request::Activate { operation, reply }) => {
+                        let answer = self.line.activate_reply(operation);
+                        if answer == ActivateReply::Accepted(operation) {
+                            self.handle(Event::Activate { operation }).await;
+                        }
+                        let _ = reply.send(answer);
+                    }
                     Some(Request::SetEnabled { enabled, reply }) => {
                         self.handle(Event::SetEnabled(enabled)).await;
                         let _ = reply.send(());
@@ -255,7 +284,7 @@ impl Actor {
     async fn handle(&mut self, event: Event) {
         let effects = self.line.handle(event);
         // 使えなくなったことを先に見せてから、切る指示を出す
-        self.view.send_replace(view_of(&self.id, &self.line));
+        self.view.send_replace(self.view());
         for effect in effects {
             self.perform(effect).await;
         }

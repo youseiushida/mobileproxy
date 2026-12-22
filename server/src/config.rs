@@ -3,6 +3,7 @@
 use crate::line::machine::Policy;
 use crate::line::tuner::{Method, ladder};
 use crate::observer::{Endpoint, Format};
+use crate::phone::SimId;
 use crate::proxy::auth::LINE_MARK;
 use crate::relay::{Family, Target};
 use serde::{Deserialize, Deserializer};
@@ -71,6 +72,7 @@ pub struct Deadlines {
     pub drain: Span,
     pub cut: Span,
     pub restore: Span,
+    pub select: Span,
     pub observe: Span,
 }
 
@@ -124,6 +126,8 @@ pub struct Phone {
 pub struct Line {
     pub id: String,
     pub phone: String,
+    /// スマホの中で SIM を区別する番号。`mpxd --check` が表示する。
+    pub sim: SimId,
     /// 使う種類と優先の順。
     pub families: Vec<Family>,
     pub max_connections: usize,
@@ -201,8 +205,8 @@ impl Config {
             if !phones.contains(line.phone.as_str()) {
                 return Err(format!("line {:?}: phone {:?} が [[phone]] にない", line.id, line.phone));
             }
-            if !used.insert(&line.phone) {
-                return Err(format!("phone {:?}: 1 台のスマホに設定できるのは 1 回線だけ", line.phone));
+            if !used.insert((&line.phone, line.sim)) {
+                return Err(format!("line {:?}: phone {:?} の sim {} は、別の回線が使っている", line.id, line.phone, line.sim));
             }
             let families: HashSet<_> = line.families.iter().collect();
             if families.is_empty() || families.len() != line.families.len() {
@@ -215,11 +219,12 @@ impl Config {
         if self.line.is_empty() || self.listener.is_empty() || self.observer.is_empty() {
             return Err("line、listener、observer は 1 つ以上".into());
         }
-        if self.pool.min_ready >= self.line.len() {
+        // 同じスマホの回線は、同時には 1 つしか使えない
+        let usable = self.line.iter().map(|l| &l.phone).collect::<HashSet<_>>().len();
+        if self.pool.min_ready >= usable {
             return Err(format!(
-                "pool.min_ready = {} では、どの回線の IP も変えられない(回線は {})",
-                self.pool.min_ready,
-                self.line.len()
+                "pool.min_ready = {} では、どの回線の IP も変えられない(同時に使える回線は {usable})",
+                self.pool.min_ready
             ));
         }
         if self.rotation.methods.is_empty() || self.rotation.holds.is_empty() {
@@ -264,6 +269,7 @@ impl Config {
             drain: self.deadlines.drain.0,
             cut: self.deadlines.cut.0,
             restore: self.deadlines.restore.0,
+            select: self.deadlines.select.0,
             observe_retry: self.observe.retry.0,
             recheck: self.observe.recheck.0,
         }
@@ -326,7 +332,9 @@ mod tests {
             assert!(EXAMPLE.contains(from), "サンプルに無い: {from}");
             assert!(check(&EXAMPLE.replacen(from, to, 1)).is_err(), "通った: {to}");
         }
-        let second = "\n[[line]]\nid = \"b\"\nphone = \"pixel8a\"\nfamilies = [\"ipv4\"]\nmax_connections = 1\n";
-        assert!(check(&format!("{EXAMPLE}{second}")).unwrap_err().contains("1 回線"));
+        let second = |sim: u32| format!("{EXAMPLE}\n[[line]]\nid = \"b\"\nphone = \"pixel8a\"\nsim = {sim}\nfamilies = [\"ipv4\"]\nmax_connections = 1\n");
+        check(&second(2)).unwrap();
+        assert!(check(&second(1)).unwrap_err().contains("別の回線"));
+        assert!(check(&second(2).replace("min_ready = 0", "min_ready = 1")).unwrap_err().contains("同時に使える回線は 1"));
     }
 }

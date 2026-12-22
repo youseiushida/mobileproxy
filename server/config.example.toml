@@ -32,6 +32,7 @@ idle = "5m"                         # 通信のない接続を閉じるまで(�
 drain = "0s"                        # IP を変える前に、使用中の接続の終了を待つ時間(0s = すぐに切断)
 cut = "15s"                         # 回線が切れるまで
 restore = "60s"                     # 回線が戻るまで
+select = "60s"                      # SIM の切り替えで、回線を得るまで
 observe = "10s"                     # グローバル IP の確認
 
 # グローバル IP の定期確認。回線の使用中だけ行う。
@@ -74,5 +75,15 @@ serial = "XXXXXXXXXXXXXX"           # シリアル番号。mpxd --check か adb 
 [[line]]
 id = "povo"
 phone = "pixel8a"
+sim = 1                             # スマホの中の SIM の番号。mpxd --check が表示する
 families = ["ipv4", "ipv6"]         # 使う IP の種類(優先順)。ここに書いた種類がすべて変わると、IP の変更が成功になる
 max_connections = 256
+
+# 1 台に SIM が複数あるときは、同じ phone で [[line]] を増やす。同時に使える回線は 1 台につき 1 つで、
+# 管理 API の POST /lines/{id}/activate で切り替える。有効でない eSIM も指定できる。
+#   [[line]]
+#   id = "au"
+#   phone = "pixel8a"
+#   sim = 2
+#   families = ["ipv4", "ipv6"]
+#   max_connections = 256

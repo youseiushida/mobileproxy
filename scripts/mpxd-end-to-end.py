@@ -10,6 +10,9 @@
   speed    10 MB を 3 回落とし、mpxd と agent のメモリを見る
   parallel 100 KB を 100 本同時に落とす
   churn    小さな要求を 100 本ずつ 12 回。agent のメモリと、開いているファイルの数が増え続けないか
+  switch   同じスマホの 2 つ目の SIM の回線へ切り替えて戻す、を 3 往復。待機中の回線のエラー応答(SIM が 2 つ以上必要)
+
+回線「test」は開始時のデータ用の SIM、「test2」はそれ以外の最初の SIM。有効でない eSIM なら、最初の切り替えで有効になる(終わっても有効のまま)。
 
 回線が繰り返し切れる。シリアル、IP アドレス、認証情報は記録しない。結果は scripts/results へ。
 """
@@ -113,9 +116,9 @@ def start():
     return process, round(time.monotonic() - t, 1)
 
 
-def rotation(events):
+def rotation(events, line="test"):
     """始まりから終わりまで。(秒, 結果, 試した方法, IP が変わった)"""
-    status, _ = api("POST", "/lines/test/rotate")
+    status, _ = api("POST", f"/lines/{line}/rotate")
     seen = events.until(lambda e: e["type"] == "rotation_finished")
     t0 = next(e["at_ms"] for e in seen if e["type"] == "rotation_started")
     tried = [f"{e['method']}/{e['hold_ms'] // 1000}s={e['result']}" for e in seen if e["type"] == "rotation_attempt"]
@@ -262,6 +265,33 @@ def churn(_):
     say(f"      agent の RssAnon(MB): {memory}")
 
 
+def switch(_):
+    if len(sims) < 2:
+        return check("SIM が 2 つ以上ある", False, sims)
+    refused = curl(IP_URL, proxy=f"http://{HTTP}", line="test2")
+    check("拒否する: 待機中の回線", refused[1:3] == (502, "line_standby"), f"{refused[1]} {refused[2]}")
+    check("今使っている回線への切り替えは、何もしない", api("POST", "/lines/test/activate") == (200, {"active": True}))
+    home, times, seen_ips = {curl(IP_URL, f"-{v}")[3] for v in "46"}, [], {}
+    for i, target in enumerate(["test2", "test"] * 3):
+        events = Events(last_id())
+        status, _ = api("POST", f"/lines/{target}/activate")
+        seen = events.until(lambda e: e["type"] == "activation_finished")
+        times.append((seen[-1]["at_ms"] - next(e["at_ms"] for e in seen if e["type"] == "activation_started")) / 1000)
+        views = {v["id"]: v for v in api("GET", "/lines")[1]["lines"]}
+        other = "test" if target == "test2" else "test2"
+        code, _, _, ip = curl(IP_URL, proxy=f"http://{HTTP}", line=target)
+        ok = (status, seen[-1]["result"], views[target]["state"], views[other]["state"]) == (202, "activated", "ready", "standby")
+        check(f"{i + 1} 回目: {target} へ", ok and code == 0 and ip in views[target]["ip"].values() and ip not in home, f"{times[-1]} 秒")
+        seen_ips.setdefault(target, []).append(views[target]["ip"])
+        if i == 0:
+            status, seconds, result, tried = rotation(Events(last_id()), "test2")
+            check("切り替えた先の回線でも IP を変えられる", (status, result) == (202, "changed"), f"{seconds} 秒  {result}  {' '.join(tried)}")
+            Events(last_id() - 1).until(lambda e: e.get("line") == "test2" and e.get("state") == "ready")
+    say(f"      切り替えの時間(秒): {times}")
+    for line, ips in seen_ips.items():
+        say(f"      {line}: IPv4 は {len({i.get('ipv4') for i in ips})} 種類、IPv6 は {len({i.get('ipv6') for i in ips})} 種類 / {len(ips)} 回")
+
+
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
     work = pathlib.Path(directory)
     example = (here.parent / "server" / "config.example.toml").read_text(encoding="utf-8")
@@ -273,19 +303,28 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
     ]:
         assert example.count(old) == 1, old
         example = example.replace(old, new)
+    subprocess.run([adb, "-s", serial, "push", agent, "/data/local/tmp/mproxy-agent.jar"], capture_output=True, stdin=subprocess.DEVNULL, check=True)
+    listed = device("CLASSPATH=/data/local/tmp/mproxy-agent.jar app_process / mproxy.MainKt --sims")
+    listed = json.loads(next(l for l in listed.splitlines() if l.startswith("{")))
+    sims = sorted(listed["sims"], key=lambda sim: sim["id"] != listed["data_sim"])  # データ用の SIM を先頭に
+    assert example.count("sim = 1 ") == 1
+    example = example.replace("sim = 1 ", f"sim = {sims[0]['id']} ")
+    if len(sims) > 1:
+        example += f'\n[[line]]\nid = "test2"\nphone = "pixel8a"\nsim = {sims[1]["id"]}\nfamilies = ["ipv4", "ipv6"]\nmax_connections = 256\n'
     (work / "config.toml").write_text(example, encoding="utf-8")
     (work / "credentials.toml").write_text(f'api_token = "{TOKEN}"\n[users]\nme = "{PASSWORD}"\n', encoding="utf-8")
 
     say(datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
     say(device('echo "$(getprop ro.product.model) / Android $(getprop ro.build.version.release) / $(getprop ro.build.id) / '
                'SIM=$(getprop gsm.sim.operator.alpha) / $(getprop gsm.network.type) / wifi_on=$(settings get global wifi_on)"'))
+    say("SIM: " + "、".join(f"{'test' if i == 0 else 'test2' if i == 1 else '-'}={sim['name']}({'有効' if sim['active'] else '無効'})" for i, sim in enumerate(sims)))
     say(f"サーバー: {platform.system()} {platform.release()}")
     process, seconds = start()
     try:
         check("起動", True, f"{seconds} 秒で ready")
         for item in items:
             say(f"--- {item}")
-            process = {"basic": basic, "rotate": rotate, "crash": crash, "unplug": unplug, "limit": limit, "speed": speed, "parallel": parallel, "churn": churn}[item](process) or process
+            process = {"basic": basic, "rotate": rotate, "crash": crash, "unplug": unplug, "limit": limit, "speed": speed, "parallel": parallel, "churn": churn, "switch": switch}[item](process) or process
         say("--- 終了")
         process.kill()
         process.wait()

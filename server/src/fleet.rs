@@ -1,7 +1,7 @@
 //! このサーバーにつながった回線の全体。
 
 use crate::line::actor::{LineHandle, View};
-use crate::line::machine::RotateReply;
+use crate::line::machine::{ActivateReply, RotateReply};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::Mutex;
@@ -19,6 +19,15 @@ pub enum Rotate {
     Reply(RotateReply),
     /// 受け付けると、使える回線が `min_ready` を下回る。
     TooFewReady,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Activate {
+    Reply(ActivateReply),
+    /// 受け付けると、使える回線が `min_ready` を下回る。
+    TooFewReady,
+    /// 同じスマホの別の回線が、IP の変更か切り替えの途中。
+    PhoneBusy,
 }
 
 impl Fleet {
@@ -43,5 +52,22 @@ impl Fleet {
         }
         let operation = self.operations.fetch_add(1, Ordering::Relaxed) + 1;
         Some(Rotate::Reply(line.rotate(operation).await))
+    }
+
+    /// 同じスマホの回線のうち、この回線を使うようにする。今使っている回線は待機になる。
+    pub async fn activate(&self, id: &str) -> Option<Activate> {
+        let line = self.lines.get(id)?;
+        let _gate = self.gate.lock().await;
+        let phone = line.view().phone;
+        let views = self.views();
+        let (siblings, others): (Vec<_>, Vec<_>) = views.iter().filter(|v| v.id != id).partition(|v| v.phone == phone);
+        if siblings.iter().any(|v| v.operation.is_some()) {
+            return Some(Activate::PhoneBusy);
+        }
+        if siblings.iter().any(|v| v.ready()) && others.iter().filter(|v| v.ready()).count() < self.min_ready {
+            return Some(Activate::TooFewReady);
+        }
+        let operation = self.operations.fetch_add(1, Ordering::Relaxed) + 1;
+        Some(Activate::Reply(line.activate(operation).await))
     }
 }

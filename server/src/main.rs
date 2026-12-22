@@ -20,6 +20,8 @@ mod tls;
 mod tests;
 
 use line::actor::{LineSpec, spawn};
+use phone::Phone;
+use phone::hub::{self, Member};
 use phone::adb::{Adb, Devices};
 use phone::android::{Android, track};
 use std::collections::BTreeMap;
@@ -76,9 +78,8 @@ async fn run(path: &Path) -> Result<(), String> {
     let (found, devices) = watch::channel(Devices::new());
     tokio::spawn(track(adb.clone(), config.adb.retry.0, found));
     let mut lines = BTreeMap::new();
-    for l in &config.line {
-        let phone = config.phone.iter().find(|p| p.id == l.phone).ok_or("phone が無い")?;
-        let android = Android::new(
+    for phone in &config.phone {
+        let android: Arc<dyn Phone> = Arc::new(Android::new(
             phone.id.clone(),
             phone.serial.clone(),
             adb.clone(),
@@ -86,16 +87,29 @@ async fn run(path: &Path) -> Result<(), String> {
             agent.clone(),
             config.deadlines.agent_start.0,
             config.adb.retry.0,
-        );
-        let spec = LineSpec {
-            id: l.id.clone(),
-            phone: Arc::new(android),
-            families: l.families.clone(),
-            max_connections: l.max_connections,
-            connect: config.deadlines.connect.0,
-            policy: config.policy(),
-        };
-        lines.insert(l.id.clone(), spawn(spec, observer.clone(), events.clone(), store.clone()));
+        ));
+        let mut members = Vec::new();
+        for l in config.line.iter().filter(|l| l.phone == phone.id) {
+            let (commands, command_rx) = tokio::sync::mpsc::channel(64);
+            let (event_tx, line_events) = tokio::sync::mpsc::channel(64);
+            members.push(Member { line: l.id.clone(), sim: l.sim, events: event_tx, commands: command_rx });
+            let spec = LineSpec {
+                id: l.id.clone(),
+                phone_id: phone.id.clone(),
+                sim: l.sim,
+                phone: android.clone(),
+                commands,
+                events: line_events,
+                families: l.families.clone(),
+                max_connections: l.max_connections,
+                connect: config.deadlines.connect.0,
+                policy: config.policy(),
+            };
+            lines.insert(l.id.clone(), spawn(spec, observer.clone(), events.clone(), store.clone()));
+        }
+        if !members.is_empty() {
+            hub::spawn(phone.id.clone(), android, members, store.clone());
+        }
     }
 
     let fleet = Arc::new(fleet::Fleet::new(lines, config.pool.min_ready, started));
